@@ -733,7 +733,7 @@ function copy(txt,msg){
 }
 var LG='<div class="lgn" aria-hidden="true">N</div>';
 var TPL={
- login:function(){return '<div class="ah">'+LG+'<h1>Bem-vindo de volta</h1><p>Entre com seu nome de usuário e sua senha.</p></div><form onsubmit="event.preventDefault();doLogin()"><div class="fld"><label for="lu">Nome de usuário</label><div class="at"><span>@</span><input id="lu" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div><div class="fld"><label for="lp">Senha</label><div class="pw"><input id="lp" type="password" autocomplete="current-password"><button type="button" onclick="eye(\'lp\',this)">Mostrar</button></div></div><div class="err" id="er" role="alert"></div><button class="pri" id="go">Entrar</button></form><p class="sw">Não tem conta? <button class="lnk" onclick="screen(\'reg\')">Criar conta</button></p>'+''},
+ login:function(){return '<div class="ah">'+LG+'<h1>Bem-vindo de volta</h1><p>Entre com seu nome de usuário e sua senha.</p></div><form onsubmit="event.preventDefault();doLogin()"><div class="fld"><label for="lu">Nome de usuário</label><div class="at"><span>@</span><input id="lu" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div><div class="fld"><label for="lp">Senha</label><div class="pw"><input id="lp" type="password" autocomplete="current-password"><button type="button" onclick="eye(\'lp\',this)">Mostrar</button></div></div><div class="err" id="er" role="alert"></div><label class="ckl"><input type="checkbox" id="kp" checked><span>Manter conectado neste aparelho</span></label><button class="pri" id="go">Entrar</button></form><p class="sw">Não tem conta? <button class="lnk" onclick="screen(\'reg\')">Criar conta</button></p>'+''},
  reg:function(){return '<div class="ah">'+LG+'<h1>Criar sua conta</h1><p>Escolha como você quer ser chamado, um nome de usuário só seu e uma senha forte. Na próxima etapa você ativa a verificação em duas etapas.</p></div><form onsubmit="event.preventDefault();doReg()"><div class="fld"><label for="rd">Nome de exibição</label><input id="rd" autocomplete="nickname" maxlength="32" placeholder="Como as pessoas vão ver você"><p class="mu2">Pode ter espaços e emojis. Não precisa ser único.</p></div><div class="fld"><label for="rn">Nome de usuário</label><div class="at"><span>@</span><input id="rn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" oninput="uCheck()" placeholder="seu.usuario"></div><div class="hint" id="uh" aria-live="polite">Único: só uma pessoa pode usar. Letras, números, ponto e _.</div></div><div class="fld"><label for="rp">Senha</label><div class="pw"><input id="rp" type="password" autocomplete="new-password"><button type="button" onclick="eye(\'rp\',this)">Mostrar</button></div><div class="mt2"><i id="mi"></i></div></div><div class="fld"><label for="rc">Repita a senha</label><input id="rc" type="password" autocomplete="new-password"></div><div class="fld"><label for="ro">Código de dono (opcional)</label><input id="ro" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="Deixe vazio se não tiver"></div><div class="err" id="er" role="alert"></div><button class="pri" id="go">Continuar</button></form>'+(hasAcc()?'<p class="sw">Já tem conta? <button class="lnk" onclick="screen(\'login\')">Entrar</button></p>':'')},
  setup:function(){return '<div class="ah">'+LG+'<h1>Ative a verificação em duas etapas</h1><p>Mesmo que alguém descubra sua senha, não consegue entrar sem o código do seu celular.</p></div><p class="stp">1. Adicione a chave no seu app autenticador</p><p class="mu2">Google Authenticator, Microsoft Authenticator, Authy ou similar. Escolha inserir chave de configuração.</p><div class="kb" id="sk"></div><button class="sec2" onclick="copy(draft.sec,\'Chave copiada\')">Copiar chave</button><p class="sw" style="margin-top:12px"><a class="lnk" id="ol">Abrir no app autenticador</a></p><p class="stp">2. Digite o código que o app mostra</p><form onsubmit="event.preventDefault();doSetup()"><div class="fld"><input id="sc" class="cin" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="000000"></div><div class="err" id="er" role="alert"></div><button class="pri" id="go">Ativar proteção</button></form>'},
  rec:function(){return '<div class="ah">'+LG+'<h1>Guarde seus códigos de recuperação</h1><p>Se você perder o celular, cada código entra uma vez no lugar do código do app. Anote em um lugar seguro. Eles não aparecem de novo.</p></div><div class="rg" id="rg"></div><button class="sec2" onclick="copy(draft.codes.join(\'\\n\'),\'Códigos copiados\')">Copiar códigos</button><label class="ckl"><input type="checkbox" id="ck"><span>Guardei meus códigos em um lugar seguro</span></label><button class="pri" id="go" disabled onclick="enter(draft.n,draft.name)">Entrar no Nexo</button>'},
@@ -759,7 +759,7 @@ async function doLogin(){
   }catch(e){}
   busy(false);
   if(!ok){bad(n);return showErr('Usuário ou senha incorretos.')}
-  $('lp').value='';pend={n:n,rec:rec,key:k,vault:vault};screen('mfa');
+  $('lp').value='';pend={n:n,rec:rec,key:k,vault:vault,keep:$('kp')?$('kp').checked:true};screen('mfa');
 }
 async function doMfa(){
   var code=$('mc').value.replace(/[\s-]/g,'').toUpperCase(),p=pend;if(!p)return screen('login');
@@ -775,7 +775,7 @@ async function doMfa(){
   }
   busy(false);
   if(!ok){bad(p.n);if(lockLeft(p.n)){pend=null;screen('login');return showErr('Muitas tentativas. Tente de novo em '+lockLeft(p.n)+' segundos.')}return showErr('Código incorreto ou já usado.')}
-  good(p.n);var nm=dispName(p.rec),un=p.n;pend=null;enter(un,nm);
+  good(p.n);var nm=dispName(p.rec),un=p.n;KEEP=p.keep!==false;pend=null;enter(un,nm);
 }
 async function doReg(){
   var n=Reg.norm($('rn').value),p=$('rp').value,c=$('rc').value;
@@ -811,14 +811,23 @@ async function doSetup(){
   if(!(await Reg.check(draft.n))){var tk=draft.n;draft=null;screen('reg');return showErr('@'+tk+' foi pego por outra pessoa enquanto você configurava. Escolha outro.')}
   var a=sget(AUTHK)||{};a[draft.n]=draft.rec;sset(AUTHK,a);sset('nexo.ls.'+draft.n,hit);if(draft.owner){var ow=owners();ow[draft.n]=1;sset(OWNK,ow)}screen('rec');
 }
+/* Sessão salva neste aparelho: depois de entrar, o app lembra de você até você sair ou o bloqueio automático agir. */
+var KEEP=true,SESSK='nexo.sess',SESS_MS=30*24*3600*1000;
+function saveSess(u){if(KEEP)sset(SESSK,{u:u,t:Date.now()});else delKey(SESSK)}
+function tryRestore(){
+  var ss=sget(SESSK);if(!ss||typeof ss.u!=='string'||!(Date.now()-ss.t<SESS_MS))return false;
+  var rec=getAcc(ss.u);if(!rec||modActive(modRec(ss.u),'ban')){delKey(SESSK);return false}
+  KEEP=true;enter(ss.u,dispName(rec));return true;
+}
 function enter(user,name){
   if(modBlock(user))return;
+  saveSess(user);
   draft=null;var t=JSON.parse(INIT);D=t[0];M=t[1];UNR=t[2];S=t[3];
   meU=user;prof=normProf(loadRaw(user),name);if(!(loadRaw(user)||{}).since)saveProf();REQ=JSON.parse(REQ0);ntRead=false;applyProf();updReq();updBell();gNotify();modNotify();
   $('au').style.display='none';closeMe();closeChat();closeS();cur=-1;renderHome();arm();
 }
 function arm(){clearTimeout(idle);idle=setTimeout(lock,((window.PF&&PF.lk)||10)*60000)}
-function lock(){clearTimeout(idle);var cf=document.getElementById('cfg');if(cf)cf.classList.remove('on');closeEd();pend=null;draft=null;closeChat();closeMe();closeS();closeDlg();$('au').style.display='block';screen(hasAcc()?'login':'reg')}
+function lock(){clearTimeout(idle);delKey(SESSK);var cf=document.getElementById('cfg');if(cf)cf.classList.remove('on');closeEd();pend=null;draft=null;closeChat();closeMe();closeS();closeDlg();$('au').style.display='block';screen(hasAcc()?'login':'reg')}
 ['touchstart','keydown','click'].forEach(function(e){document.addEventListener(e,function(){if($('au').style.display==='none')arm()},true)});
 /* ---------- folhas (sheets) ---------- */
 function sheet(title,build){stopLive();var sh=$('sheet');sh.innerHTML='';sh.appendChild(el('div','grab'));if(title)sh.appendChild(el('h3','sht',title));build(sh);$('shov').classList.add('on');sh.scrollTop=0}
@@ -1878,7 +1887,7 @@ function boot(){
   $('b-s').onclick=openSearch;$('b-m').onclick=openReqs;
   $('b-a').onclick=addFriend;$('b-n').onclick=newDM;$('bell').onclick=function(e){e.stopPropagation();openNotifs()};
   $('ub').onclick=openMe;
-  renderHome();screen(hasAcc()?'login':'reg');
+  renderHome();if(!tryRestore())screen(hasAcc()?'login':'reg');
 }
 put('bk','cl');$('bk').onclick=closeChat;put('hm','mem');put('hs','se');put('plus','plus');put('emo','emo');put('send','snd');$('hm').onclick=openMembers;$('hs').onclick=function(){soon('se','Busca no chat','Pesquisar mensagens dentro de uma conversa chega numa próxima versão.')};$('plus').onclick=function(){soon('plus','Anexos','O envio de fotos e arquivos chega numa próxima versão.')};$('emo').onclick=function(){soon('emo','Emojis e GIFs','O seletor de emojis e GIFs chega numa próxima versão.')};
 put('mx','x');$('mx').appendChild(el('span','bdg','12'));$('mx').onclick=closeMe;
