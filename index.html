@@ -786,7 +786,7 @@ async function doReg(){
   if(p.length<8||!/[a-z]/i.test(p)||!/\d/.test(p))return showErr('A senha precisa ter 8 caracteres ou mais, com letras e números.');
   if(p.toLowerCase().indexOf(n)>=0||COMMON.indexOf(p.toLowerCase())>=0)return showErr('Escolha uma senha mais difícil de adivinhar.');
   if(p!==c)return showErr('As senhas não são iguais.');
-  var oc=($('ro').value||'').trim().toUpperCase(),isOw=false;
+  var oc=($('ro').value||'').toUpperCase().replace(/[^A-Z0-9]/g,''),isOw=false;if(oc)oc=(oc.match(/.{1,4}/g)||[]).join('-');
   if(oc){
     if(lockLeft('~owner'))return showErr('Muitas tentativas de código. Tente de novo em '+lockLeft('~owner')+' segundos.');
     isOw=(await sha('nexo-owner:'+oc))===OWNER_HASH;
