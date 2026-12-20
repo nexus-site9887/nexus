@@ -828,7 +828,7 @@ function enter(user,name){
   meU=user;prof=normProf(loadRaw(user),name);if(!(loadRaw(user)||{}).since)saveProf();REQ=JSON.parse(REQ0);ntRead=false;applyProf();updReq();updBell();gNotify();modNotify();
   $('au').style.display='none';closeMe();closeChat();closeS();cur=-1;renderHome();arm();
 }
-function arm(){clearTimeout(idle);idle=setTimeout(lock,((window.PF&&PF.lk)||10)*60000)}
+function arm(){clearTimeout(idle);if(window.PF&&PF.lk===0)return;idle=setTimeout(lock,((window.PF&&PF.lk)||10)*60000)}
 function lock(){clearTimeout(idle);delKey(SESSK);var cf=document.getElementById('cfg');if(cf)cf.classList.remove('on');closeEd();pend=null;draft=null;closeChat();closeMe();closeS();closeDlg();$('au').style.display='block';screen(hasAcc()?'login':'reg')}
 ['touchstart','keydown','click'].forEach(function(e){document.addEventListener(e,function(){if($('au').style.display==='none')arm()},true)});
 /* ---------- folhas (sheets) ---------- */
@@ -847,14 +847,15 @@ applyTheme(sget('nexo.theme'));
 /* ---------- preferências do app (Nexo 0.13) ---------- */
 var PFD={fs:100,rm:(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)?1:0,hc:0,bt:0,cmp:0,av:1,ts:1,typs:1,typn:1,bemo:1,
  nt:1,nsnd:1,ndm:1,nmen:1,nreq:1,dnd:0,vs:40,vauto:1,vns:1,vol:100,lnk:1,lext:1,rqw:'todos',act:1,anl:1,pers:1,
- cld:30,famr:0,hf:'24',lk:10,ico:'violeta',pxd:0,pxa:0,dev:0};
+ cld:30,famr:0,hf:'24',lk:0,ico:'violeta',pxd:0,pxa:0,dev:0};
 var PF=(function(){var s=sget('nexo.prefs')||{},o={};if(typeof s!=='object')s={};
  Object.keys(PFD).forEach(function(k){var v=Object.prototype.hasOwnProperty.call(s,k)?s[k]:PFD[k];
   if(typeof PFD[k]==='number'){v=Number(v);if(!isFinite(v))v=PFD[k]}else v=String(v);o[k]=v});
  o.fs=Math.min(160,Math.max(80,o.fs));o.vs=Math.min(100,Math.max(0,o.vs));o.vol=Math.min(100,Math.max(0,o.vol));
- if([1,5,10,30].indexOf(o.lk)<0)o.lk=10;if([15,30,60].indexOf(o.cld)<0)o.cld=30;
+ if([0,1,5,10,30].indexOf(o.lk)<0)o.lk=0;if([15,30,60].indexOf(o.cld)<0)o.cld=30;
  if(['todos','amigos','ninguem'].indexOf(o.rqw)<0)o.rqw='todos';if(o.hf!=='12')o.hf='24';
  return o})();
+if(!sget('nexo.lkv2')){PF.lk=0;sset('nexo.prefs',PF);sset('nexo.lkv2',1)}
 var ICOS={violeta:['#8b5cf6','#5865f2'],azul:['#0284c7','#22d3ee'],verde:['#15803d','#a3e635'],rosa:['#db2777','#f9a8d4'],laranja:['#f97316','#eab308'],preto:['#000000','#3f3f46']};
 if(!ICOS[PF.ico])PF.ico='violeta';
 function icoSvg(id){var c=ICOS[id]||ICOS.violeta;return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+c[0]+'"/><stop offset="1" stop-color="'+c[1]+'"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M20 46V18h6l12 18V18h6v28h-6L26 28v18z" fill="#fff"/></svg>'}
@@ -959,7 +960,7 @@ function openAccount(){sheet('Conta',function(sh){
   sh.appendChild(row(null,'Exportar minha conta','Levar para outro navegador',openExport));
   sh.appendChild(el('div','sl','Segurança'));
   sh.appendChild(row(null,'Verificação em duas etapas',getAcc(meU)?'Ativada':'Desativada'));
-  sh.appendChild(row(null,'Bloqueio automático','Após '+PF.lk+(PF.lk===1?' minuto':' minutos')+' sem uso',openLock))})}
+  sh.appendChild(row(null,'Bloqueio automático',(PF.lk===0?'Nunca (continua conectado)':'Após '+PF.lk+(PF.lk===1?' minuto':' minutos')+' sem uso'),openLock))})}
 var cfgRedraw=null;
 /* ---------- novas telas de configuração ---------- */
 function tgRow(i,t,sub,k,cb){var on=!!PF[k],r=el('button','lr');r.type='button';r.setAttribute('role','switch');r.setAttribute('aria-checked',on?'true':'false');
@@ -1001,8 +1002,8 @@ function openSrvProf(){sheet('Perfis por servidor',function(sh){
   sh.appendChild(r)})})}
 
 /* conta */
-function openLock(){sheet('Bloqueio automático',function(sh){note(sh,'O app pede sua senha de novo depois de ficar sem uso.');
- sh.appendChild(chipRow([[1,'1 min'],[5,'5 min'],[10,'10 min'],[30,'30 min']],'lk',arm))})}
+function openLock(){sheet('Bloqueio automático',function(sh){note(sh,'Com tempo definido, o app pede sua senha de novo depois de ficar sem uso. Em "Nunca", você continua conectado neste aparelho até tocar em Sair.');
+ sh.appendChild(chipRow([[0,'Nunca'],[1,'1 min'],[5,'5 min'],[10,'10 min'],[30,'30 min']],'lk',arm))})}
 
 /* conteúdo e social */
 function openContent(){sheet('Conteúdo e social',function(sh){
