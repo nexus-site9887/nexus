@@ -2785,6 +2785,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Corrigido: chamada presa em “Conectando…” que fazia as próximas ligações caírem na hora.',
  'Chamada com visual novo: avatares com anel de quem está falando, toque, ensurdecer e minimizar para continuar no chat.',
  'Novo: compartilhar a tela durante a chamada (transmitir pelo PC, assistir no PC e no celular).',
  'Novo: chamada de áudio 1 a 1 nas conversas privadas (toque no 📞).',
@@ -3060,7 +3061,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var r=row(av(n),md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','🔮 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='33';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='34';CLOUD.sync={prof:'?',wal:'?'};
 /* ===== chamada de áudio 1 a 1 (WebRTC; o Firestore só combina a conexão) ===== */
 (function(){
  var C=null,seen={};
@@ -3118,13 +3119,13 @@ var NXBUILD='33';CLOUD.sync={prof:'?',wal:'?'};
   nxC().then(function(N){c.N=N;return peer(c,'ca')}).then(function(pc){return pc.createOffer().then(function(d){return pc.setLocalDescription(d).then(function(){return c.N.callNew(o,{type:d.type,sdp:d.sdp})})})}).then(function(id){
    if(C!==c){c.N.callDel(id).catch(function(){});return}
    c.id=id;c.q.forEach(c.send);c.to=setTimeout(function(){end('Sem resposta')},45000);
-   c.un=c.N.callWatch(id,function(d){if(C!==c)return;if(!d)return end('Chamada encerrada',1);
-    if(d.answer&&!c.got){c.got=1;st.textContent='Conectando…';c.pc.setRemoteDescription(d.answer).then(function(){ice(c,d.cb)}).catch(function(e){fail(c,e)})}else ice(c,d.cb);view(!!d.sb)})
+   c.un=c.N.callWatch(id,function(d){if(C!==c)return;if(!d)return end('Chamada encerrada',1);if(d.busy&&!d.answer)return end('@'+c.o+' está em outra chamada');
+    if(d.answer&&!c.got){c.got=1;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo')},30000);st.textContent='Conectando…';c.pc.setRemoteDescription(d.answer).then(function(){ice(c,d.cb)}).catch(function(e){fail(c,e)})}else ice(c,d.cb);view(!!d.sb)})
   }).catch(function(e){fail(c,e)})}
  function incoming(N,d){var c=C={o:d.from,id:d.id,N:N,d:d,inc:1};show(d.from,'Chamada de áudio recebida',1);ring(true);
-  if(navigator.vibrate)navigator.vibrate([400,200,400]);c.to=setTimeout(function(){end('Chamada perdida de @'+d.from)},45000);
-  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada encerrada',1);c.d=x;ice(c,x.ca);view(!!x.sa)})}
- yes.onclick=function(){var c=C;if(!c||!c.inc)return;c.inc=0;unring();clearTimeout(c.to);show(c.o,'Conectando…');
+  if(navigator.vibrate)navigator.vibrate([400,200,400]);c.to=setTimeout(function(){end('Chamada perdida de @'+d.from,true)},45000);
+  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada encerrada',1);if(x.answer&&c.inc)return end('Atendida em outro aparelho',true);c.d=x;ice(c,x.ca);view(!!x.sa)})}
+ yes.onclick=function(){var c=C;if(!c||!c.inc)return;c.inc=0;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo')},30000);show(c.o,'Conectando…');
   peer(c,'cb').then(function(pc){return pc.setRemoteDescription(c.d.offer).then(function(){ice(c,c.d.ca);var v=pc.getTransceivers().filter(function(t){return t.receiver.track.kind==='video'})[0];if(v){v.direction='sendrecv';c.vs=v.sender}return pc.createAnswer()}).then(function(a){
    return pc.setLocalDescription(a).then(function(){return c.N.callSet(c.id,{answer:{type:a.type,sdp:a.sdp}})}).then(function(){c.q.forEach(c.send)})})}).catch(function(e){fail(c,e)})};
  no.onclick=function(){end('Chamada encerrada')};
@@ -3133,7 +3134,7 @@ var NXBUILD='33';CLOUD.sync={prof:'?',wal:'?'};
  de.onclick=function(){var c=C;if(!c)return;c.deaf=!c.deaf;de.classList.toggle('off',c.deaf);if(c.au)c.au.muted=c.deaf;setMic(c,c.deaf)};
  var _stop=nxStop;nxStop=function(){end();_stop()};
  var _start=nxStart;nxStart=function(u){_start(u);nxC().then(function(N){if(!CLOUD.on)return;CLOUD.w.push(N.callIn(function(L){L.forEach(function(d){
-  if(seen[d.id]||Math.abs(Date.now()-d.t)>60000)return;seen[d.id]=1;if(C)return N.callDel(d.id).catch(function(){});incoming(N,d)})}))}).catch(function(){})};
+  if(seen[d.id]||Math.abs(Date.now()-d.t)>60000)return;seen[d.id]=1;if(C)return N.callSet(d.id,{busy:true}).catch(function(){});incoming(N,d)})}))}).catch(function(){})};
  var btn=el('button','ic','📞');btn.id='callb';btn.type='button';btn.style.display='none';btn.setAttribute('aria-label','Ligar');$('hm').parentNode.insertBefore(btn,$('hm'));
  btn.onclick=function(){if(cloudDM())start(key.slice(3))};
  var _open=openChat;openChat=function(){_open.apply(this,arguments);btn.style.display=cloudDM()?'':'none'};
