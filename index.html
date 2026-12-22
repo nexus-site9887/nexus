@@ -143,6 +143,11 @@ input::placeholder{color:var(--mu)}
 .srv .sb{position:absolute;right:-6px;bottom:-5px;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:10px;min-width:18px;padding:0 4px;line-height:15px;text-align:center;border:3px solid var(--bg);box-sizing:content-box}
 .srv .si{position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;background:var(--pan);border:2px solid var(--bg);display:grid;place-items:center;font-size:10px}
 .av i.off{background:#80848e}
+/* presença: azul = online · preto = offline · lua = ausente (fora do app) · vermelho = não perturbe / celular no silencioso */
+i.ps.ps-on{background:#3b82f6}
+i.ps.ps-off{background:#0d0e10;box-shadow:inset 0 0 0 2px #6d707a}
+i.ps.ps-dnd{background:linear-gradient(#fff,#fff) center/58% 18% no-repeat,#f23f43}
+i.ps.ps-idle{border-width:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f0b232' d='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6))}
 .dmp{flex:1;min-width:0;display:none;flex-direction:column;overflow-y:auto;padding:14px 0 120px}
 .side.dm .dmp{display:flex}.side.dm .sh,.side.dm .chl{display:none}
 .dh{padding:4px 16px 12px;font-size:26px;font-weight:700}
@@ -216,7 +221,7 @@ input::placeholder{color:var(--mu)}
 .fb button .ic svg{width:24px;height:24px}
 .fb .rd{top:3px;left:calc(50% + 5px);border-color:var(--fl)}
 /* aviso rápido: topo da tela, acima de tudo */
-.toast{bottom:auto;top:calc(14px + env(safe-area-inset-top,0px));z-index:90;max-width:90%;text-align:center}
+.toast{bottom:auto;top:calc(14px + env(safe-area-inset-top,0px));z-index:10001;max-width:90%;text-align:center}
 #ov{z-index:55}
 /* folhas (sheets) */
 #shov{z-index:50;align-items:flex-end;padding:0}
@@ -436,7 +441,7 @@ body.rm .fxl{display:none}
 <script>window.NXP=new Promise(function(r){window.__nxr=r});</script>
 <script type="module">
 import {initializeApp,getApps,getApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence,browserSessionPersistence} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence,browserSessionPersistence,updatePassword,EmailAuthProvider,reauthenticateWithCredential} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,getDocs,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,collection,query,where,orderBy,limit,onSnapshot,serverTimestamp,increment,arrayUnion,arrayRemove} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -468,13 +473,13 @@ window.NX={
   callSet:(id,d)=>updateDoc(doc(db,'calls',id),d),
   callIce:(id,f,c)=>updateDoc(doc(db,'calls',id),{[f]:arrayUnion(c)}),
   callDel:id=>deleteDoc(doc(db,'calls',id)),
-  callWatch:(id,cb)=>onSnapshot(doc(db,'calls',id),s=>cb(s.data()),NXE),
+  callWatch:(id,cb)=>onSnapshot(doc(db,'calls',id),s=>{if(!s.exists()&&s.metadata.fromCache)return;cb(s.data())},NXE),
   callIn:cb=>onSnapshot(query(collection(db,'calls'),where('to','==',me)),q=>cb(q.docs.map(d=>Object.assign({id:d.id},d.data()))),NXE),
   async free(n){const s=await getDoc(doc(db,'usernames',n));return !s.exists()},
   async lookup(n){const s=await getDoc(doc(db,'usernames',n));return s.exists()?{u:n,n:s.data().name||n}:null},
   accounts:()=>regGet(),
   maxAccounts:MAXACC,
-  async register(n,name,pw){
+  async register(n,name,pw,oc){
     if(regGet().length>=MAXACC&&!regGet().some(x=>x.u===n))throw {code:'nx/max'};
     const an='acc-'+n,a=appFor(an),au=getAuth(a),d=getFirestore(a);
     busyReg=true;
@@ -482,6 +487,8 @@ window.NX={
       await setPersistence(au,browserLocalPersistence);
       const c=await createUserWithEmailAndPassword(au,EM(n),pw);
       await setDoc(doc(d,'usernames',n),{uid:c.user.uid,name:name,at:serverTimestamp()});
+      window.NXOWN=-1;
+      if(oc){try{await setDoc(doc(d,'owners',n),{code:oc,at:serverTimestamp()});window.NXOWN=1}catch(e){window.NXOWN=0}}
       regAdd(n,an);useApp(an);me=n;
     }finally{busyReg=false}
     if(cbAuth)cbAuth(n,name);
@@ -554,6 +561,10 @@ window.NX={
     return ()=>us.forEach(f=>f());
   },
   async isOwner(){if(!me)return false;const s=await getDoc(doc(db,'owners',me));return s.exists()},
+  async claimOwner(code){if(!me)throw {code:'nx/nouser'};const s=await getDoc(doc(db,'owners',me));if(s.exists())return true;await setDoc(doc(db,'owners',me),{code:code,at:serverTimestamp()});return true},
+  async changePw(np,op){const u=auth.currentUser;if(!u)throw {code:'nx/nouser'};
+    try{await updatePassword(u,np)}
+    catch(e){if(e&&e.code==='auth/requires-recent-login'&&op){await reauthenticateWithCredential(u,EmailAuthProvider.credential(EM(me),op));await updatePassword(u,np)}else throw e}},
   async saveProf(pub){if(me)await setDoc(doc(db,'profiles',me),pub)},
   async saveAvatar(v){if(me)await setDoc(doc(db,'avatars',me),{photo:v||''})},
   async saveBanner(v){if(me)await setDoc(doc(db,'banners',me),{bimg:v||''})},
@@ -621,8 +632,8 @@ window.NX={
   delS:(sid,cid,id)=>deleteDoc(doc(db,'servers',sid,'m_'+cid,id)),
   reactS:(sid,cid,id,k,on)=>updateDoc(doc(db,'servers',sid,'m_'+cid,id),{['rx.'+k]:on?arrayUnion(me):arrayRemove(me)}),
   pinS:(sid,cid,id,on)=>updateDoc(doc(db,'servers',sid,'m_'+cid,id),{pn:!!on}),
-  pingPres:()=>setDoc(doc(db,'presence',me),{ts:Date.now()}),
-  watchPres:(us,cb)=>{const st={};const f=us.slice(0,40).map(u=>onSnapshot(doc(db,'presence',u),s=>{st[u]=s.exists()?s.data().ts:0;cb(Object.assign({},st))},()=>{}));return()=>f.forEach(x=>x())},
+  pingPres:a=>setDoc(doc(db,'presence',me),{ts:Date.now(),a:a||'on'}),
+  watchPres:(us,cb)=>{const st={};const f=us.slice(0,40).map(u=>onSnapshot(doc(db,'presence',u),s=>{st[u]=s.exists()?{ts:s.data().ts||0,a:s.data().a||'on'}:0;cb(Object.assign({},st))},()=>{}));return()=>f.forEach(x=>x())},
   typing:(o)=>setDoc(doc(db,'chats',cid(me,o)),{typ:{[me]:Date.now()}},{merge:true}),
   watchTyp:(o,cb)=>onSnapshot(doc(db,'chats',cid(me,o)),s=>cb(s.exists()?(s.data().typ||{}):{}),NXE),
   pin:(o,id,on)=>updateDoc(doc(db,'chats',cid(me,o),'msgs',id),{pn:!!on}),
@@ -1222,9 +1233,60 @@ function openAccount(){sheet('Conta',function(sh){
   sh.appendChild(row(null,'Copiar nome de usuário','@'+meU,function(){copyTxt('@'+meU,'Usuário copiado')}));
   sh.appendChild(row(null,'Exportar minha conta','Levar para outro navegador',openExport));
   sh.appendChild(el('div','sl','Segurança'));
+  sh.appendChild(row(null,'Trocar senha','Escolher uma senha nova',openChangePw));
+  if(!isOwner(meU))sh.appendChild(row(null,'Código de dono','Ativar as permissões de dono',openOwnerCode));
   var mr=row(null,'Autenticador (verificação em duas etapas)','Verificando…',openMfa);sh.appendChild(mr);nxC().then(function(N){return N.getMfa()}).then(function(r){var t=mr.querySelector('small');if(t)t.textContent=r&&r.sec?'Ativado':'Desativado · toque para ativar'}).catch(function(){var t=mr.querySelector('small');if(t)t.textContent='Toque para configurar'});
   sh.appendChild(row(null,'Bloqueio automático',(PF.lk===0?'Nunca (continua conectado)':'Após '+PF.lk+(PF.lk===1?' minuto':' minutos')+' sem uso'),openLock))})}
 var cfgRedraw=null;
+/* ---------- trocar senha ---------- */
+function pwErr(e){var c=(e&&e.code)||'';
+ if(c==='auth/weak-password')return 'A senha é fraca demais. Use 8 caracteres ou mais, com letras e números.';
+ if(c==='auth/wrong-password'||c==='auth/invalid-credential'||c==='auth/invalid-login-credentials')return 'Senha atual incorreta.';
+ if(c==='auth/too-many-requests')return 'Muitas tentativas. Tente de novo daqui a pouco.';
+ if(c==='auth/network-request-failed')return 'Sem internet. Tente de novo.';
+ return nxErr(e)}
+function openChangePw(){sheet('Trocar senha',function(sh){
+ var box=el('div');sh.appendChild(box);
+ function pin(ph,ac){var i=document.createElement('input');i.className='sin';i.type='password';i.placeholder=ph;i.autocomplete=ac||'new-password';i.maxLength=128;return i}
+ function stepNew(){box.innerHTML='';
+  box.appendChild(el('p','mu2','Digite a senha nova. Use 8 caracteres ou mais, com letras e números.'));
+  var a=pin('Senha nova'),b=pin('Repita a senha nova'),o=pin('Senha atual','current-password'),oe=el('p','mu2',''),er=el('p','mu2','');er.style.cssText='color:#f87171;min-height:18px';
+  box.appendChild(a);box.appendChild(b);
+  var need=false,go=el('button','pri','Trocar senha');go.type='button';
+  go.onclick=async function(){var p=a.value;er.textContent='';
+   if(p.length<8||!/[a-z]/i.test(p)||!/\d/.test(p)){er.textContent='A senha precisa ter 8 caracteres ou mais, com letras e números.';return}
+   if(p.toLowerCase().indexOf(meU)>=0||COMMON.indexOf(p.toLowerCase())>=0){er.textContent='Escolha uma senha mais difícil de adivinhar.';return}
+   if(p!==b.value){er.textContent='As senhas não são iguais.';return}
+   if(need&&!o.value){er.textContent='Digite a senha atual.';return}
+   go.disabled=true;
+   try{var N=await nxC();await N.changePw(p,need?o.value:'');closeSheet();toast('Senha trocada')}
+   catch(e){go.disabled=false;
+    if(e&&e.code==='auth/requires-recent-login'&&!need){need=true;oe.textContent='Por segurança, o Firebase pede a senha atual só desta vez, porque faz tempo que você entrou.';box.insertBefore(oe,go);box.insertBefore(o,go);o.focus();er.textContent='';return}
+    er.textContent=pwErr(e)}};
+  box.appendChild(er);box.appendChild(go)}
+ function stepMfa(rec){box.innerHTML='';
+  box.appendChild(el('p','mu2','Sua conta tem autenticador. Digite o código de 6 dígitos do app para continuar.'));
+  var q=mfaInput(box),g=el('button','pri','Continuar');g.type='button';
+  g.onclick=async function(){var code=q.i.value.replace(/\s/g,'');
+   if(!/^\d{6}$/.test(code)||!(await mfaTotpOk(rec,code))){q.e.textContent='Código incorreto.';return}
+   stepNew()};box.appendChild(g)}
+ box.appendChild(el('p','mu2','Carregando…'));
+ nxC().then(function(N){return N.getMfa()}).then(function(r){if(r&&r.sec)stepMfa(r);else stepNew()}).catch(function(){stepNew()})})}
+/* ---------- código de dono para contas que já existem ---------- */
+function openOwnerCode(){sheet('Código de dono',function(sh){
+ sh.appendChild(el('p','mu2','Digite o código de dono para ativar as permissões de dono nesta conta.'));
+ var i=document.createElement('input');i.className='sin';i.placeholder='XXXX-XXXX-XXXX';i.autocomplete='off';i.autocapitalize='characters';i.spellcheck=false;i.maxLength=40;sh.appendChild(i);
+ var er=el('p','mu2','');er.style.cssText='color:#f87171;min-height:18px';sh.appendChild(er);
+ var go=el('button','pri','Ativar');go.type='button';
+ go.onclick=async function(){
+  if(lockLeft('~owner')){er.textContent='Muitas tentativas. Tente de novo em '+lockLeft('~owner')+' segundos.';return}
+  var oc=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!oc){er.textContent='Digite o código.';return}
+  oc=(oc.match(/.{1,4}/g)||[]).join('-');
+  if((await sha('nexo-owner:'+oc))!==OWNER_HASH){bad('~owner');er.textContent='Código de dono inválido.';return}
+  go.disabled=true;
+  try{var N=await nxC();await N.claimOwner(oc);good('~owner');closeSheet();nxOwner(meU)}
+  catch(e){go.disabled=false;er.textContent=(e&&e.code)==='permission-denied'?'O código está certo, mas o Firebase recusou. Falta publicar a regra "owners" (veja as instruções).':nxErr(e)}};
+ sh.appendChild(go)})}
 /* ---------- novas telas de configuração ---------- */
 function tgRow(i,t,sub,k,cb){var on=!!PF[k],r=el('button','lr');r.type='button';r.setAttribute('role','switch');r.setAttribute('aria-checked',on?'true':'false');
  if(i)r.appendChild(ic(i,22));var x=el('div','t');x.appendChild(el('b',null,t));if(sub)x.appendChild(el('small',null,sub));r.appendChild(x);
@@ -1592,7 +1654,7 @@ function openSettings(){scr('cfg','Configurações',function(b){
 });$('cfg').querySelector('.hr').style.display='none'}
 
 /* ---------- perfil: foto, banner, tema, moldura, nome, status ---------- */
-var ST={on:['Online','#23a55a'],idle:['Ausente','#f0b232'],dnd:['Não perturbe','#f23f43'],inv:['Invisível','#80848e']};
+var ST={on:['Online','#3b82f6'],idle:['Ausente','#f0b232'],dnd:['Não perturbe','#f23f43'],inv:['Invisível','#4a4d55']};
 var PM=2629800000;
 /* Insígnia Big: edição limitada. Para mudar o preço ou o prazo, edite as duas linhas abaixo. */
 var BIG_COST=3000;                      /* preço em orbs */
@@ -1657,6 +1719,7 @@ function paFill(e,p,sm){
   ['leo','eye','wing','sakura','lua','gato'].forEach(function(r){e.classList.toggle(r==='leo'?'leo':'dec-'+r,!sm&&p.ring===r)});
   e.style.boxShadow=(sm||p.ring==='none'||['leo','eye','wing','sakura','lua','gato'].indexOf(p.ring)>=0)?'':(p.ring==='glow'?'0 0 0 3px '+p.acc+',0 0 18px '+p.acc:'0 0 0 3px '+p.acc);
   var i=el('i');i.style.background=ST[p.st][1];e.appendChild(i);
+  if(p===prof&&typeof meU==='string'&&meU)presDot(e,meU);
 }
 function meAv(sm){var a=el('div','av'+(sm?' s':''));paFill(a,null,sm);return a}
 function curStatus(){return prof&&prof.cs&&(!prof.cu||prof.cu>Date.now())?prof.cs:''}
@@ -2442,7 +2505,7 @@ doReg=async function(){
  var oc=((($('ro')||{}).value)||'').toUpperCase().replace(/[^A-Z0-9]/g,''),isOw=false;
  if(oc){oc=(oc.match(/.{1,4}/g)||[]).join('-');isOw=(await sha('nexo-owner:'+oc))===OWNER_HASH;if(!isOw)return showErr('Código de dono inválido.')}
  busy(true);
- try{var N=await nxC();await N.register(n,nm.v,p);KEEP=true;if(isOw){var ow=owners();ow[n]=1;sset(OWNK,ow)}}
+ try{var N=await nxC();await N.register(n,nm.v,p,isOw?oc:'');KEEP=true;if(isOw){var ow=owners();ow[n]=1;sset(OWNK,ow);if(window.NXOWN===0)setTimeout(function(){toast('Código aceito, mas o Firebase recusou: falta a regra "owners" (veja as instruções).')},2500)}}
  catch(e){busy(false);return showErr(nxErr(e))}
 };
 doLogin=async function(){
@@ -2762,7 +2825,7 @@ var _rh3=renderHome;renderHome=function(){_rh3();var s=S[cur];if(cur<0||!s||!s.s
 var RCOL=['#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c','#3498db','#9b59b6','#e91e63','#95a5a6','#ffffff'],PR={},PRW={k:'',u:null};
 function roleOfU(s,u){var id=(s.raw.ur||{})[u];return (s.raw.rl||[]).filter(function(x){return x.id===id})[0]||null}
 function roleColor(u){var s=S[cur];if(!s||!s.raw||!u)return '';var r=roleOfU(s,u);return r?r.c:''}
-function isOn(u){return u===meU||(PR[u]&&Date.now()-PR[u]<150000)}
+function isOn(u){return u===meU||presState(u)!=='off'}
 function mentionsMe(m){return !m.me&&new RegExp('@(?:'+meU+'|todos|everyone)(?![a-z0-9._-])','i').test(String(m.t))}
 var _msgTx4=msgTx;msgTx=function(t){var d=_msgTx4(t);if(String(t).indexOf('@')<0)return d;
  var w=document.createTreeWalker(d,NodeFilter.SHOW_TEXT),L=[],n;while(n=w.nextNode())L.push(n);
@@ -2794,17 +2857,58 @@ function setRole2(s,u){sheet('Cargo de @'+u,function(sh){var cu=roleOfU(s,u);
 var _om4=openMembers;openMembers=function(){var s=S[cur];if(!s||!s.sid)return _om4();
  var L=s.raw.members.slice().sort(function(a,b){return (isOn(b)?1:0)-(isOn(a)?1:0)}),on=L.filter(isOn).length;
  sheet(s.n+' · '+on+' online',function(sh){L.forEach(function(u){var n=u===meU?((prof&&prof.name)||u):((PC[u]&&PC[u].name)||u),r=roleOfU(s,u),
-  rl=u===s.raw.owner?'Dono':(r?r.n:(roleOf(s,u)==='mod'?'Moderador':'Membro')),a=u===meU?meAv(false):avU(av(n,false,isOn(u)?1:0),u);
+  rl=u===s.raw.owner?'Dono':(r?r.n:(roleOf(s,u)==='mod'?'Moderador':'Membro')),a=u===meU?meAv(false):avU(av(n,false,1),u);
   var x=row(a,n,'@'+u+' · '+rl+(isOn(u)?' · online':''),u===meU?null:function(){memAct(s,u)});var c=r?r.c:'';if(c)x.querySelector('b').style.color=c;if(!isOn(u))x.style.opacity=.6;sh.appendChild(x)})})};
-function presTick(){if(!CLOUD.on||document.hidden)return;nxC().then(function(N){return N.pingPres&&N.pingPres()}).catch(function(){})}
-var _ns4=nxStart;nxStart=function(u){_ns4(u);presTick();if(!PRW.t)PRW.t=setInterval(presTick,60000)};
-document.addEventListener('visibilitychange',presTick);
+/* ===== presença: online / ausente / não perturbe / offline ===== */
+var PA={},PS={a:'',t:0},PDW={k:'',u:null},PSL={on:'Online',idle:'Ausente',dnd:'Não perturbe',off:'Offline'};
+function devSilent(){try{return !!(window.NexoDevice&&window.NexoDevice.silent())}catch(e){return false}}
+/* meu estado real: inv (invisível) · dnd (escolhi não perturbe, silêncio do app ou celular no silencioso) · idle (fora do app ou ausente) · on */
+function myPres(){
+ if(prof&&prof.st==='inv')return 'inv';
+ if((typeof PF!=='undefined'&&PF&&PF.dnd)||(prof&&prof.st==='dnd')||devSilent())return 'dnd';
+ if(document.hidden||(prof&&prof.st==='idle'))return 'idle';
+ return 'on'}
+function presState(u){
+ if(u===meU){var m=myPres();return m==='inv'?'off':m}
+ var x=PA[u];if(!x||!x.ts)return 'off';
+ var age=Date.now()-x.ts,a=x.a||'on';
+ if(a==='off')return 'off';
+ if((a==='idle'||a==='dnd')&&age<600000)return a;
+ return age<150000?a:'off'}
+function presDot(a,u){
+ if(!a||!u)return;a.setAttribute('data-pu',u);
+ var i=null,k=a.children,j;for(j=0;j<k.length;j++)if(k[j].tagName==='I'){i=k[j];break}
+ if(!i){i=document.createElement('i');a.appendChild(i)}
+ var st=presState(u);i.removeAttribute('style');i.className='ps ps-'+st;i.title=PSL[st]}
+function presRefresh(){var l=document.querySelectorAll('[data-pu]'),j;for(j=0;j<l.length;j++)presDot(l[j],l[j].getAttribute('data-pu'))}
+function presMerge(st){Object.keys(st).forEach(function(u){PA[u]=st[u]||null});presRefresh()}
+function presTick(force){
+ if(!CLOUD.on)return;var a=myPres(),now=Date.now();
+ if(!force&&a===PS.a&&now-PS.t<50000){presRefresh();return}
+ PS.a=a;PS.t=now;presRefresh();
+ nxC().then(function(N){return N.pingPres&&N.pingPres(a==='inv'?'off':a)}).catch(function(){})}
+function presWatchDMs(){
+ if(!CLOUD.on)return;
+ var us=D.filter(function(d){return !d.tag&&d.u&&d.u!=='nexo'}).map(function(d){return d.u}).slice(0,40),k=us.join(',');
+ if(k===PDW.k)return;PDW.k=k;if(PDW.u){PDW.u();PDW.u=null}if(!us.length)return;
+ nxC().then(function(N){if(PDW.k!==k||!N.watchPres)return;PDW.u=N.watchPres(us,presMerge)}).catch(function(){})}
+var _ns4=nxStart;nxStart=function(u){_ns4(u);PS.a='';presTick(true);if(!PRW.t)PRW.t=setInterval(function(){presTick()},15000)};
+var _stp4=nxStop;nxStop=function(){if(PDW.u){PDW.u();PDW.u=null}PDW.k='';if(PRW.u){PRW.u();PRW.u=null}PRW.k='';PA={};_stp4()};
+var _rd4=renderDMs;renderDMs=function(){_rd4();presWatchDMs();presRefresh()};
+var _ap4=applyProf;applyProf=function(){_ap4.apply(this,arguments);presTick()};
+document.addEventListener('visibilitychange',function(){presTick()});
 var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.sid)return;var k=s.sid+':'+s.raw.members.join(',');if(PRW.k===k)return;PRW.k=k;if(PRW.u){PRW.u();PRW.u=null}
- nxC().then(function(N){if(PRW.k!==k||!N.watchPres)return;PRW.u=N.watchPres(s.raw.members,function(st){PR=st})}).catch(function(){})};
+ nxC().then(function(N){if(PRW.k!==k||!N.watchPres)return;PRW.u=N.watchPres(s.raw.members,presMerge)}).catch(function(){})};
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ "Corrigido: o código de dono agora vale de verdade (a conta é registrada como dono no Firebase). Também dá para ativar em Configurações → Conta → Código de dono.",
+ "Novo: trocar a senha da conta em Configurações → Conta → Trocar senha (se tiver autenticador, pede o código antes).",
+ 'Corrigido: os avisos agora aparecem também durante a chamada (antes ficavam escondidos atrás da tela de chamada).',
+ 'Corrigido: ao ligar, o aviso falso de “Chamada encerrada” não aparece mais; agora ele diz o motivo real.',
+ 'Corrigido: o botão de transmitir tela aparece em todas as chamadas e explica quando o aparelho não permite.',
+ 'Novo: bolinha de presença ao vivo — azul online, preto offline, lua ausente (fora do app) e vermelho não perturbe (ou celular no silencioso).',
  'Novo: notificações do sistema (chamadas, mensagens e pedidos de amizade), confirmação antes de transmitir a tela e aviso do motivo quando a chamada é encerrada.',
  'Chamada com visual novo estilo Discord: ícones profissionais, botão de transmitir tela (aplicativo e PC) e botão vermelho de desligar maior.',
  'Transmitir a tela: o botão (🖥️) aparece no aplicativo Android e no site pelo PC. No site pelo celular só dá para assistir a tela de quem transmite.',
@@ -3089,7 +3193,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var r=row(av(n),md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','🔮 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='40';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='42';CLOUD.sync={prof:'?',wal:'?'};
 /* ===== notificações do sistema (site e aplicativo) ===== */
 function nxNotifState(){if(window.NexoNotify){try{return NexoNotify.can()?'granted':'default'}catch(e){return 'default'}}if(!('Notification' in window))return 'unsupported';return Notification.permission}
 function nxNotifAsk(cb){if(window.NexoNotify){try{NexoNotify.request()}catch(e){}setTimeout(function(){if(cb)cb()},1500);return}if(!('Notification' in window))return cb&&cb();
@@ -3152,19 +3256,22 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
   k.appendChild(el('p',null,'Quem está na chamada vai ver tudo o que aparece na sua tela, inclusive notificações e o que você digitar. '+(nat?'Em seguida o Android vai pedir uma confirmação.':'Em seguida o navegador vai deixar você escolher o que mostrar.')));
   var r=el('div','cdr'),a=el('button','cdn','Cancelar'),b=el('button','cdy','Começar a transmitir');a.type=b.type='button';
   a.onclick=function(){d.remove()};b.onclick=function(){d.remove();go()};r.appendChild(a);r.appendChild(b);k.appendChild(r);d.appendChild(k);ov.appendChild(d)}
- sh.onclick=function(){var c=C;if(!c)return;if(nat){if(!c.id)return;if(c.nat)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');if(c.so)return toast('A outra pessoa já está transmitindo');askShare(function(){if(C!==c)return;c.nat=true;sh.classList.add('off');nat.start()});return}
+ function askNoShare(){if(ov.querySelector('.cdlg'))return;var d=el('div','cdlg'),k=el('div');k.appendChild(el('h3',null,'Transmitir a tela'));
+  k.appendChild(el('p',null,'No navegador do celular o sistema não permite transmitir a tela. Para transmitir, use o aplicativo Nexo no Android ou abra o site no computador. Aqui você consegue assistir a tela de quem estiver transmitindo.'));
+  var r=el('div','cdr'),b=el('button','cdy','Entendi');b.type='button';b.onclick=function(){d.remove()};r.appendChild(b);k.appendChild(r);d.appendChild(k);ov.appendChild(d)}
+ sh.onclick=function(){var c=C;if(!c)return;if(!nat&&!isApp&&!canShare)return askNoShare();if(nat){if(!c.id)return toast('Aguarde a chamada começar');if(c.nat)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');if(c.so)return toast('A outra pessoa já está transmitindo');askShare(function(){if(C!==c)return;c.nat=true;sh.classList.add('off');nat.start()});return}
   if(isApp)return toast('Este aplicativo está desatualizado. Instale o APK mais novo para transmitir a tela.');
   if(!c.vs)return;if(c.scr)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');
   askShare(function(){if(C!==c)return;navigator.mediaDevices.getDisplayMedia({video:true}).then(function(m){var t=m.getVideoTracks()[0];if(C!==c){t.stop();return}
    c.scr=m;t.onended=function(){stopShare(c)};return c.vs.replaceTrack(t).then(function(){sh.classList.add('off');return c.N.callSet(c.id,c.mine==='ca'?{sa:true}:{sb:true})})
   }).catch(function(e){if(e&&e.name!=='NotAllowedError'){stopShare(c);toast('Não deu para compartilhar a tela')}})})};document.body.appendChild(ov);
  function show(o,txt,inc){nm.textContent='@'+o;st.textContent=txt;tiles.innerHTML='';tile(o);tile(meU);
-  yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display=(!inc&&(nat||isApp||canShare))?'':'none';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mb.classList.remove('on');ov.classList.add('on')}
+  yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display=inc?'none':'';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mb.classList.remove('on');ov.classList.add('on')}
  function end(msg,keep,why){var c=C;if(!c)return;C=null;clearTimeout(c.to);clearInterval(c.tick);if(c.un)c.un();if(c.pc)c.pc.close();
   if(c.ms)c.ms.getTracks().forEach(function(t){t.stop()});if(c.au)c.au.srcObject=null;silence();mb.classList.remove('on');if(c.nat){c.nat=false;nat.stop()}if(c.pv)c.pv.close();if(c.scr)c.scr.getTracks().forEach(function(t){t.stop()});vd.srcObject=null;view(false);ov.classList.remove('on');
   if(c.id&&!keep){var N0=c.N,i0=c.id;N0.callSet(i0,{ended:{by:meU,why:why||'hang'}}).catch(function(){}).then(function(){setTimeout(function(){N0.callDel(i0).catch(function(){})},2500)})}if(msg)toast(msg)}
  var WHY={decl:'recusou a chamada',mic:'não conseguiu usar o microfone',fail:'A conexão da chamada falhou',conn:'Não conectou. Tente ligar de novo',to:'Sem resposta',err:'teve um erro ao conectar'};
- function endedMsg(c,e){if(!e)return 'Chamada encerrada';if(e.why==='hang'&&c.inc)return 'Chamada perdida de @'+c.o;var w=WHY[e.why];if(!w)return 'Chamada encerrada';return (e.why==='decl'||e.why==='mic'||e.why==='err')?'@'+c.o+' '+w:w}
+ function endedMsg(c,e){if(!e)return 'Chamada encerrada';if(e.why==='hang'&&c.inc)return 'Chamada perdida de @'+c.o;if(e.why==='hang')return '@'+c.o+' encerrou a chamada';var w=WHY[e.why];if(!w)return 'Chamada encerrada';return (e.why==='decl'||e.why==='mic'||e.why==='err')?'@'+c.o+' '+w:w}
  function fail(c,e){if(C!==c)return;if(window.NXERR&&e&&e.code)NXERR(e);var na=e&&e.name==='NotAllowedError';end(na?'Permita o microfone para ligar':'Não deu para completar a chamada',false,na?'mic':'err')}
  function peer(c,field){return navigator.mediaDevices.getUserMedia({audio:true}).then(function(ms){
   if(C!==c){ms.getTracks().forEach(function(t){t.stop()});throw 0}
@@ -3184,12 +3291,12 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
   nxC().then(function(N){c.N=N;return peer(c,'ca')}).then(function(pc){return pc.createOffer().then(function(d){return pc.setLocalDescription(d).then(function(){return c.N.callNew(o,{type:d.type,sdp:d.sdp})})})}).then(function(id){
    if(C!==c){c.N.callDel(id).catch(function(){});return}
    c.id=id;c.q.forEach(c.send);c.to=setTimeout(function(){end('Sem resposta',false,'to')},45000);
-   c.un=c.N.callWatch(id,function(d){if(C!==c)return;if(!d)return end('Chamada encerrada',1);if(d.ended&&d.ended.by!==meU)return end(endedMsg(c,d.ended),1);if(d.busy&&!d.answer)return end('@'+c.o+' está em outra chamada');
+   c.un=c.N.callWatch(id,function(d){if(C!==c)return;if(!d)return end(c.saw?'A outra pessoa encerrou a chamada':'Não deu para iniciar a chamada. Tente de novo',1);c.saw=1;if(d.ended&&d.ended.by!==meU)return end(endedMsg(c,d.ended),1);if(d.busy&&!d.answer)return end('@'+c.o+' está em outra chamada');
     if(d.answer&&!c.got){c.got=1;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo',false,'conn')},30000);st.textContent='Conectando…';c.pc.setRemoteDescription(d.answer).then(function(){ice(c,d.cb)}).catch(function(e){fail(c,e)})}else ice(c,d.cb);view(!!d.sb);scr(c,d)})
   }).catch(function(e){fail(c,e)})}
  function incoming(N,d){var c=C={o:d.from,id:d.id,N:N,d:d,inc:1,me:meU,t0:Date.now()};nxNotify('Chamada de @'+d.from,'Toque para atender','call','call');show(d.from,'Chamada de áudio recebida',1);ring(true);
   if(navigator.vibrate)navigator.vibrate([400,200,400]);c.to=setTimeout(function(){end('Chamada perdida de @'+d.from,true)},45000);
-  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada encerrada',1);if(x.ended&&x.ended.by!==meU)return end(endedMsg(c,x.ended),1);if(x.answer&&c.inc)return end('Atendida em outro aparelho',true);c.d=x;ice(c,x.ca);view(!!x.sa);scr(c,x)})}
+  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada cancelada',1);if(x.ended&&x.ended.by!==meU)return end(endedMsg(c,x.ended),1);if(x.answer&&c.inc)return end('Atendida em outro aparelho',true);c.d=x;ice(c,x.ca);view(!!x.sa);scr(c,x)})}
  yes.onclick=function(){var c=C;if(!c||!c.inc)return;c.inc=0;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo',false,'conn')},30000);show(c.o,'Conectando…');
   peer(c,'cb').then(function(pc){return pc.setRemoteDescription(c.d.offer).then(function(){ice(c,c.d.ca);var v=pc.getTransceivers().filter(function(t){return t.receiver.track.kind==='video'})[0];if(v){v.direction='sendrecv';c.vs=v.sender}return pc.createAnswer()}).then(function(a){
    return pc.setLocalDescription(a).then(function(){return c.N.callSet(c.id,{answer:{type:a.type,sdp:a.sdp}})}).then(function(){c.q.forEach(c.send)})})}).catch(function(e){fail(c,e)})};
@@ -3199,7 +3306,7 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
  de.onclick=function(){var c=C;if(!c)return;c.deaf=!c.deaf;de.classList.toggle('off',c.deaf);if(c.au)c.au.muted=c.deaf;setMic(c,c.deaf)};
  var KEEPC=0;var _stop=nxStop;nxStop=function(){if(!KEEPC)end();_stop()};
  var _start=nxStart;nxStart=function(u){KEEPC=(C&&C.me===u)?1:0;try{_start(u)}finally{KEEPC=0}nxC().then(function(N){if(!CLOUD.on)return;CLOUD.w.push(N.callIn(function(L){L.forEach(function(d){
-  if(seen[d.id]||Math.abs(Date.now()-d.t)>60000)return;seen[d.id]=1;if(C&&!C.tick&&!C.inc&&Date.now()-(C.t0||0)>90000)end('A chamada anterior não conectou',false,'to');if(C)return N.callSet(d.id,{busy:true}).catch(function(){});incoming(N,d)})}))}).catch(function(){})};
+  if(seen[d.id])return;if(d.ended||d.answer||d.busy||Math.abs(Date.now()-d.t)>60000){seen[d.id]=1;return}seen[d.id]=1;if(C&&!C.tick&&!C.inc&&Date.now()-(C.t0||0)>90000)end('A chamada anterior não conectou',false,'to');if(C)return N.callSet(d.id,{busy:true}).catch(function(){});incoming(N,d)})}))}).catch(function(){})};
  var _lk=lock;lock=function(){if(C){arm();return}_lk()};
  var btn=el('button','ic','📞');btn.id='callb';btn.type='button';btn.style.display='none';btn.setAttribute('aria-label','Ligar');$('hm').parentNode.insertBefore(btn,$('hm'));
  btn.onclick=function(){if(cloudDM())start(key.slice(3))};
@@ -3243,7 +3350,7 @@ var _st=nxStop;nxStop=function(){if(CLOUD.ops){try{CLOUD.ops()}catch(e){}CLOUD.o
 function nxOwner(u){nxC().then(function(N){return N.isOwner()}).then(function(v){
  if(u!==meU)return;var ow=owners();
  if(v&&!isOwner(u)){ow[u]=1;sset(OWNK,ow);toast('Permissões de dono ativadas');if(prof){applyProf();renderBadges()}}
- else if(!v&&isOwner(u)){delete ow[u];sset(OWNK,ow);if(prof){applyProf();renderBadges()}}
+ else if(!v&&isOwner(u)){delete ow[u];sset(OWNK,ow);toast('Permissões de dono removidas: sua conta não está em "owners" no Firebase');if(prof){applyProf();renderBadges()}}
  }).catch(function(){}).then(function(){if(u===meU)nxOps(u)})}
 
 function nxProf(u,force){
@@ -3269,6 +3376,7 @@ function avPaint(a,p){
  if(p.photo){var t=a.firstChild;if(t&&t.nodeType===3)t.remove();a.style.backgroundImage='url("'+p.photo+'")';a.style.backgroundSize='cover';a.style.backgroundPosition='center'}}
 function avU(a,u){
  if(!u||u==='nexo')return a;
+ if(a.querySelector(':scope>i'))presDot(a,u);
  a.style.cursor='pointer';a.onclick=function(e){e.stopPropagation();openUser(u)};
  if(u===meU&&prof){avPaint(a,prof);return a}
  if(!CLOUD.on)return a;
@@ -3296,7 +3404,7 @@ function openUser(u,hint){
   var bn=el('div','bn');if(st.bi){bn.style.backgroundImage='url("'+st.bi+'")';bn.style.backgroundSize='cover';bn.style.backgroundPosition='center'}
   o.appendChild(bn);
   var mt=el('div','mt'),x=el('button','x');x.type='button';x.setAttribute('aria-label','Fechar');x.appendChild(ic('x'));x.onclick=closeUser;mt.appendChild(x);o.appendChild(mt);
-  var mb=el('div','mb'),hero=el('div','hero'),pa=el('div','pa');paFill(pa,p);hero.appendChild(pa);
+  var mb=el('div','mb'),hero=el('div','hero'),pa=el('div','pa');paFill(pa,p);presDot(pa,u);hero.appendChild(pa);
   if(p.cs&&(!p.cu||p.cu>Date.now())){var th=el('div','thought'),bb=el('div','bub set');bb.appendChild(el('span',null,p.cs));th.appendChild(bb);hero.appendChild(th)}
   mb.appendChild(hero);
   var dn=el('div','dn'+(p.npl!=='none'?' npl npl-'+p.npl:'')),ns=el('span',nCls(p),p.name);dn.appendChild(ns);mb.appendChild(dn);
