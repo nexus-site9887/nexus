@@ -2903,6 +2903,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Novo: botão Atualizar no aplicativo Android, que baixa e instala a versão nova.',
  "Corrigido: o código de dono agora vale de verdade (a conta é registrada como dono no Firebase). Também dá para ativar em Configurações → Conta → Código de dono.",
  "Novo: trocar a senha da conta em Configurações → Conta → Trocar senha (se tiver autenticador, pede o código antes).",
  'Corrigido: os avisos agora aparecem também durante a chamada (antes ficavam escondidos atrás da tela de chamada).',
@@ -3193,7 +3194,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var r=row(av(n),md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','🔮 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='42';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='43';CLOUD.sync={prof:'?',wal:'?'};
 /* ===== notificações do sistema (site e aplicativo) ===== */
 function nxNotifState(){if(window.NexoNotify){try{return NexoNotify.can()?'granted':'default'}catch(e){return 'default'}}if(!('Notification' in window))return 'unsupported';return Notification.permission}
 function nxNotifAsk(cb){if(window.NexoNotify){try{NexoNotify.request()}catch(e){}setTimeout(function(){if(cb)cb()},1500);return}if(!('Notification' in window))return cb&&cb();
@@ -3564,6 +3565,42 @@ function openTeam(){sheet('Gerenciar equipe',function(sh){
 
 applyPrefs();
 boot();
+</script>
+<script>
+/* atualização do aplicativo Android (APK) */
+(function(){
+ var upd=window.NexoUpdate,app=upd||window.NexoDevice||window.NexoScreen||window.NexoNotify;
+ if(!app)return;
+ var API='https://api.github.com/repos/nexus-site9887/nexus/releases/latest';
+ var APK='https://github.com/nexus-site9887/nexus/releases/latest/download/nexo.apk';
+ var box,txt,btn,last=0;
+ function show(){
+  if(box)return;
+  box=document.createElement('div');
+  box.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483000;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:#232428;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.6);font:14px system-ui,sans-serif';
+  txt=document.createElement('div');txt.style.flex='1';txt.textContent='Nova versão do aplicativo';
+  btn=document.createElement('button');btn.type='button';btn.textContent='Atualizar';
+  btn.style.cssText='border:0;border-radius:10px;padding:10px 16px;background:#5865f2;color:#fff;font-weight:700';
+  btn.onclick=function(){if(upd){btn.disabled=true;txt.textContent='Preparando…';upd.install()}else location.href=APK};
+  var x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Fechar');
+  x.style.cssText='border:0;background:none;color:#b5bac1;font-size:16px;padding:6px';
+  x.onclick=function(){box.remove();box=null};
+  box.appendChild(txt);box.appendChild(btn);box.appendChild(x);document.body.appendChild(box);
+ }
+ window.nxUpd=function(s,p){
+  if(!box)return;
+  btn.disabled=s==='down';
+  txt.textContent=s==='down'?'Baixando… '+p+'%':s==='perm'?'Ative “Permitir desta fonte”, volte e toque em Atualizar':s==='confirm'?'Confirme em “Atualizar” na janela do Android':'Não deu para atualizar. Tente de novo';
+ };
+ function check(){
+  if(Date.now()-last<9e5)return;last=Date.now();
+  fetch(API,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+   var m=j&&/^apk-(\d+)$/.exec(j.tag_name);
+   if(m&&(!upd||+m[1]>upd.version()))show();
+  }).catch(function(){});
+ }
+ check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
+})();
 </script>
 </body>
 </html>
