@@ -20,6 +20,12 @@ code.mdc,code.mdb{font-family:monospace;background:var(--e1);border-radius:4px;p
 .ctiles{flex:1;min-height:0;width:100%;max-width:560px;display:flex;flex-direction:column;gap:8px;margin-top:8px}.ctile{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#1e1f22;border-radius:12px;border:2px solid transparent}.ctile.talk{border-color:#23a55a}#callov .ctile .av{width:88px;height:88px;font-size:32px}.ctile.talk .av{box-shadow:0 0 0 3px #23a55a}.ctile span{font-weight:700}
 .cbar{display:flex;gap:14px;background:#1e1f22;padding:10px 16px;border-radius:40px}#callov video{display:none;width:100%;max-height:50vh;object-fit:contain;background:#000;border-radius:12px}
 #callmini{position:fixed;top:env(safe-area-inset-top);left:0;right:0;z-index:9998;display:none;border:0;padding:8px;background:#23a55a;color:#fff;font:inherit;font-weight:700}#callmini.on{display:block}
+#callov .cdlg{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);padding:24px}
+#callov .cdlg>div{background:#2b2d31;border-radius:18px;padding:22px;max-width:340px;width:100%;color:#f2f3f5}
+#callov .cdlg h3{margin:0 0 8px;font-size:18px}#callov .cdlg p{margin:0 0 18px;color:#b5bac1;font-size:14px;line-height:1.4}
+#callov .cdr{display:flex;gap:10px}
+#callov .cdlg button{flex:1;width:auto;height:44px;border-radius:10px;padding:0 12px;font:inherit;font-weight:600;font-size:15px;background:#4e5058;color:#fff}
+#callov .cdlg .cdy{background:#5865f2}
 #callov button{width:58px;height:58px;display:flex;align-items:center;justify-content:center;padding:0;background:#2b2d31;transition:background .12s,transform .08s}
 #callov button svg{width:26px;height:26px;fill:currentColor;display:block}
 #callov button:active{transform:scale(.94)}
@@ -1476,6 +1482,7 @@ function openTyping(){sheet('Indicador de digitação',function(sh){
  sh.appendChild(tgRow('user','Mostrar o nome','Desligado, aparece "Alguém está digitando…"','typn'))})}
 function openNotifSet(){sheet('Notificações',function(sh){
  sh.appendChild(tgRow('bell','Notificações','Liga ou desliga todas','nt'));
+ var ns=nxNotifState();sh.appendChild(row(ic('bell',22),'Notificações do sistema',ns==='granted'?'Ativadas neste aparelho':ns==='denied'?'Bloqueadas: libere nas configurações do aparelho':ns==='unsupported'?'Este navegador não suporta':'Toque para permitir',ns==='default'?function(){nxNotifAsk(function(){openNotifSet()})}:null));
  sh.appendChild(tgRow('bell','Não perturbar','Silencia sons e esconde o contador','dnd',function(){updBell()}));
  sh.appendChild(el('div','sl','Avisar sobre'));
  sh.appendChild(tgRow('chat','Mensagens diretas','','ndm'));
@@ -2485,7 +2492,7 @@ function nxFriends(u){
  CLOUD.fr=fr;REQ=pend;
  Object.keys(fr).forEach(function(k){nxEnsureDM(k,fr[k])});
  updReq();renderDMs();
- if(CLOUD.first&&novos){toast('Novo pedido de amizade');if(PF.nsnd)ping()}
+ if(CLOUD.first&&novos){toast('Novo pedido de amizade');if(PF.nsnd)ping();nxNotify('Novo pedido de amizade',(pend.length?pend[pend.length-1].n:'Alguém')+' quer ser seu amigo','req','req')}
  CLOUD.first=1}
 function nxChats(u){
  CLOUD.chats.forEach(function(c){
@@ -2497,6 +2504,7 @@ function nxChats(u){
   var un=(c.unread&&c.unread[u])||0;if(key==='dm:'+o)un=0;
   var antes=UNR[o]||0;UNR[o]=un;
   if(un>antes&&key!=='dm:'+o&&PF.nsnd&&PF.ndm&&!PF.dnd)ping();
+  if(un>antes&&key!=='dm:'+o&&c.lastFrom!==u&&Date.now()-d.at<30000)nxNotify((CLOUD.fr[o]||(UC[o]&&UC[o].n))||o,c.last,'dm:'+o,'dm');
   if(!UC[o])nxLook(o).then(function(f){if(f){nxEnsureDM(f.u,f.n);renderDMs()}})});
  renderDMs()}
 var _pv=pv;
@@ -2797,6 +2805,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Novo: notificações do sistema (chamadas, mensagens e pedidos de amizade), confirmação antes de transmitir a tela e aviso do motivo quando a chamada é encerrada.',
  'Chamada com visual novo estilo Discord: ícones profissionais, botão de transmitir tela (aplicativo e PC) e botão vermelho de desligar maior.',
  'Transmitir a tela: o botão (🖥️) aparece no aplicativo Android e no site pelo PC. No site pelo celular só dá para assistir a tela de quem transmite.',
  'Corrigido: o aviso “Atualização disponível” continuava aparecendo depois de tocar em Atualizar.',
@@ -3080,7 +3089,21 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var r=row(av(n),md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','🔮 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='39';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='40';CLOUD.sync={prof:'?',wal:'?'};
+/* ===== notificações do sistema (site e aplicativo) ===== */
+function nxNotifState(){if(window.NexoNotify){try{return NexoNotify.can()?'granted':'default'}catch(e){return 'default'}}if(!('Notification' in window))return 'unsupported';return Notification.permission}
+function nxNotifAsk(cb){if(window.NexoNotify){try{NexoNotify.request()}catch(e){}setTimeout(function(){if(cb)cb()},1500);return}if(!('Notification' in window))return cb&&cb();
+ try{var r=Notification.requestPermission(function(){if(cb)cb()});if(r&&r.then)r.then(function(){if(cb)cb()})}catch(e){if(cb)cb()}}
+function nxNotify(title,body,tag,kind){
+ if(!PF.nt||PF.dnd)return;if(kind==='dm'&&!PF.ndm)return;if(kind==='req'&&!PF.nreq)return;if(!document.hidden)return;
+ body=String(body||'').slice(0,140);
+ if(window.NexoNotify){try{if(NexoNotify.can())NexoNotify.show(String(title),body,String(tag||''))}catch(e){}return}
+ if('Notification' in window&&Notification.permission==='granted'){try{var n=new Notification(title,{body:body,tag:tag||undefined});n.onclick=function(){try{window.focus()}catch(e){}n.close()}}catch(e){}}}
+function nxNotifPrompt(){if(nxNotifState()!=='default')return;try{if(localStorage.getItem('nexo.nprompt'))return;localStorage.setItem('nexo.nprompt','1')}catch(e){return}
+ sheet('Ativar notificações?',function(sh){sh.appendChild(el('p','mu2','Receba aviso de chamadas, mensagens e pedidos de amizade mesmo com o Nexo em segundo plano.'));
+  var a=el('button','pri','Ativar notificações');a.type='button';a.onclick=function(){closeSheet();nxNotifAsk()};
+  var b=el('button','pri','Agora não');b.type='button';b.style.background='var(--e2)';b.onclick=closeSheet;sh.appendChild(a);sh.appendChild(b)})}
+var _enter9=enter;enter=function(u,n){_enter9(u,n);setTimeout(nxNotifPrompt,8000)};
 /* ===== chamada de áudio 1 a 1 (WebRTC; o Firestore só combina a conexão) ===== */
 (function(){
  var C=null,seen={};
@@ -3125,18 +3148,24 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
   if(c.pv)view(true)}
  function stopShare(c){if(c.nat){c.nat=false;nat.stop();sh.classList.remove('off');if(c.id)c.N.callSet(c.id,{so:null,sx:null,sby:null}).catch(function(){});return}if(!c.scr)return;c.scr.getTracks().forEach(function(t){t.onended=null;t.stop()});c.scr=null;if(c.vs)c.vs.replaceTrack(null).catch(function(){});sh.classList.remove('off');
   if(c.id)c.N.callSet(c.id,c.mine==='ca'?{sa:false}:{sb:false}).catch(function(){})}
- sh.onclick=function(){var c=C;if(nat){if(!c||!c.id)return;if(c.nat)return stopShare(c);if(c.so)return toast('A outra pessoa já está transmitindo');c.nat=true;sh.classList.add('off');nat.start();return}
+ function askShare(go){if(ov.querySelector('.cdlg'))return;var d=el('div','cdlg'),k=el('div');k.appendChild(el('h3',null,'Compartilhar sua tela?'));
+  k.appendChild(el('p',null,'Quem está na chamada vai ver tudo o que aparece na sua tela, inclusive notificações e o que você digitar. '+(nat?'Em seguida o Android vai pedir uma confirmação.':'Em seguida o navegador vai deixar você escolher o que mostrar.')));
+  var r=el('div','cdr'),a=el('button','cdn','Cancelar'),b=el('button','cdy','Começar a transmitir');a.type=b.type='button';
+  a.onclick=function(){d.remove()};b.onclick=function(){d.remove();go()};r.appendChild(a);r.appendChild(b);k.appendChild(r);d.appendChild(k);ov.appendChild(d)}
+ sh.onclick=function(){var c=C;if(!c)return;if(nat){if(!c.id)return;if(c.nat)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');if(c.so)return toast('A outra pessoa já está transmitindo');askShare(function(){if(C!==c)return;c.nat=true;sh.classList.add('off');nat.start()});return}
   if(isApp)return toast('Este aplicativo está desatualizado. Instale o APK mais novo para transmitir a tela.');
-  if(!c||!c.vs)return;if(c.scr)return stopShare(c);
-  navigator.mediaDevices.getDisplayMedia({video:true}).then(function(m){var t=m.getVideoTracks()[0];if(C!==c){t.stop();return}
+  if(!c.vs)return;if(c.scr)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');
+  askShare(function(){if(C!==c)return;navigator.mediaDevices.getDisplayMedia({video:true}).then(function(m){var t=m.getVideoTracks()[0];if(C!==c){t.stop();return}
    c.scr=m;t.onended=function(){stopShare(c)};return c.vs.replaceTrack(t).then(function(){sh.classList.add('off');return c.N.callSet(c.id,c.mine==='ca'?{sa:true}:{sb:true})})
-  }).catch(function(e){if(e&&e.name!=='NotAllowedError'){stopShare(c);toast('Não deu para compartilhar a tela')}})};document.body.appendChild(ov);
+  }).catch(function(e){if(e&&e.name!=='NotAllowedError'){stopShare(c);toast('Não deu para compartilhar a tela')}})})};document.body.appendChild(ov);
  function show(o,txt,inc){nm.textContent='@'+o;st.textContent=txt;tiles.innerHTML='';tile(o);tile(meU);
-  yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display='none';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mb.classList.remove('on');ov.classList.add('on')}
- function end(msg,keep){var c=C;if(!c)return;C=null;clearTimeout(c.to);clearInterval(c.tick);if(c.un)c.un();if(c.pc)c.pc.close();
+  yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display=(!inc&&(nat||isApp||canShare))?'':'none';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mb.classList.remove('on');ov.classList.add('on')}
+ function end(msg,keep,why){var c=C;if(!c)return;C=null;clearTimeout(c.to);clearInterval(c.tick);if(c.un)c.un();if(c.pc)c.pc.close();
   if(c.ms)c.ms.getTracks().forEach(function(t){t.stop()});if(c.au)c.au.srcObject=null;silence();mb.classList.remove('on');if(c.nat){c.nat=false;nat.stop()}if(c.pv)c.pv.close();if(c.scr)c.scr.getTracks().forEach(function(t){t.stop()});vd.srcObject=null;view(false);ov.classList.remove('on');
-  if(c.id&&!keep)c.N.callDel(c.id).catch(function(){});if(msg)toast(msg)}
- function fail(c,e){if(C!==c)return;if(window.NXERR&&e&&e.code)NXERR(e);end(e&&e.name==='NotAllowedError'?'Permita o microfone para ligar':'Não deu para completar a chamada')}
+  if(c.id&&!keep){var N0=c.N,i0=c.id;N0.callSet(i0,{ended:{by:meU,why:why||'hang'}}).catch(function(){}).then(function(){setTimeout(function(){N0.callDel(i0).catch(function(){})},2500)})}if(msg)toast(msg)}
+ var WHY={decl:'recusou a chamada',mic:'não conseguiu usar o microfone',fail:'A conexão da chamada falhou',conn:'Não conectou. Tente ligar de novo',to:'Sem resposta',err:'teve um erro ao conectar'};
+ function endedMsg(c,e){if(!e)return 'Chamada encerrada';if(e.why==='hang'&&c.inc)return 'Chamada perdida de @'+c.o;var w=WHY[e.why];if(!w)return 'Chamada encerrada';return (e.why==='decl'||e.why==='mic'||e.why==='err')?'@'+c.o+' '+w:w}
+ function fail(c,e){if(C!==c)return;if(window.NXERR&&e&&e.code)NXERR(e);var na=e&&e.name==='NotAllowedError';end(na?'Permita o microfone para ligar':'Não deu para completar a chamada',false,na?'mic':'err')}
  function peer(c,field){return navigator.mediaDevices.getUserMedia({audio:true}).then(function(ms){
   if(C!==c){ms.getTracks().forEach(function(t){t.stop()});throw 0}
   c.ms=ms;listen(1,ms);var pc=c.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});c.q=[];
@@ -3147,30 +3176,31 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
   pc.onicecandidate=function(e){if(!e.candidate)return;var x=JSON.stringify(e.candidate);if(c.id)c.send(x);else c.q.push(x)};
   pc.onconnectionstatechange=function(){if(C!==c)return;
    if(pc.connectionState==='connected'&&!c.tick){unring();clearTimeout(c.to);if(nat||isApp||(canShare&&c.vs))sh.style.display='';var t0=Date.now();c.tick=setInterval(function(){var n=Math.floor((Date.now()-t0)/1000);st.textContent='Em chamada · '+Math.floor(n/60)+':'+('0'+n%60).slice(-2)},1000)}
-   if(pc.connectionState==='failed')end('A conexão caiu ou a rede bloqueou a chamada')};
+   if(pc.connectionState==='failed')end('A conexão caiu ou a rede bloqueou a chamada',false,'fail')};
   return pc})}
  function ice(c,list){if(!c.pc||!c.pc.remoteDescription)return;(list||[]).slice(c.n||0).forEach(function(x){c.pc.addIceCandidate(JSON.parse(x)).catch(function(){})});c.n=(list||[]).length}
  function start(o){if(C)return;if(!window.RTCPeerConnection||!navigator.mediaDevices)return toast('Este navegador não faz chamadas');
-  var c=C={o:o};show(o,'Chamando…');ring(false);
+  var c=C={o:o,me:meU,t0:Date.now()};show(o,'Chamando…');ring(false);
   nxC().then(function(N){c.N=N;return peer(c,'ca')}).then(function(pc){return pc.createOffer().then(function(d){return pc.setLocalDescription(d).then(function(){return c.N.callNew(o,{type:d.type,sdp:d.sdp})})})}).then(function(id){
    if(C!==c){c.N.callDel(id).catch(function(){});return}
-   c.id=id;c.q.forEach(c.send);c.to=setTimeout(function(){end('Sem resposta')},45000);
-   c.un=c.N.callWatch(id,function(d){if(C!==c)return;if(!d)return end('Chamada encerrada',1);if(d.busy&&!d.answer)return end('@'+c.o+' está em outra chamada');
-    if(d.answer&&!c.got){c.got=1;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo')},30000);st.textContent='Conectando…';c.pc.setRemoteDescription(d.answer).then(function(){ice(c,d.cb)}).catch(function(e){fail(c,e)})}else ice(c,d.cb);view(!!d.sb);scr(c,d)})
+   c.id=id;c.q.forEach(c.send);c.to=setTimeout(function(){end('Sem resposta',false,'to')},45000);
+   c.un=c.N.callWatch(id,function(d){if(C!==c)return;if(!d)return end('Chamada encerrada',1);if(d.ended&&d.ended.by!==meU)return end(endedMsg(c,d.ended),1);if(d.busy&&!d.answer)return end('@'+c.o+' está em outra chamada');
+    if(d.answer&&!c.got){c.got=1;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo',false,'conn')},30000);st.textContent='Conectando…';c.pc.setRemoteDescription(d.answer).then(function(){ice(c,d.cb)}).catch(function(e){fail(c,e)})}else ice(c,d.cb);view(!!d.sb);scr(c,d)})
   }).catch(function(e){fail(c,e)})}
- function incoming(N,d){var c=C={o:d.from,id:d.id,N:N,d:d,inc:1};show(d.from,'Chamada de áudio recebida',1);ring(true);
+ function incoming(N,d){var c=C={o:d.from,id:d.id,N:N,d:d,inc:1,me:meU,t0:Date.now()};nxNotify('Chamada de @'+d.from,'Toque para atender','call','call');show(d.from,'Chamada de áudio recebida',1);ring(true);
   if(navigator.vibrate)navigator.vibrate([400,200,400]);c.to=setTimeout(function(){end('Chamada perdida de @'+d.from,true)},45000);
-  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada encerrada',1);if(x.answer&&c.inc)return end('Atendida em outro aparelho',true);c.d=x;ice(c,x.ca);view(!!x.sa);scr(c,x)})}
- yes.onclick=function(){var c=C;if(!c||!c.inc)return;c.inc=0;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo')},30000);show(c.o,'Conectando…');
+  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada encerrada',1);if(x.ended&&x.ended.by!==meU)return end(endedMsg(c,x.ended),1);if(x.answer&&c.inc)return end('Atendida em outro aparelho',true);c.d=x;ice(c,x.ca);view(!!x.sa);scr(c,x)})}
+ yes.onclick=function(){var c=C;if(!c||!c.inc)return;c.inc=0;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo',false,'conn')},30000);show(c.o,'Conectando…');
   peer(c,'cb').then(function(pc){return pc.setRemoteDescription(c.d.offer).then(function(){ice(c,c.d.ca);var v=pc.getTransceivers().filter(function(t){return t.receiver.track.kind==='video'})[0];if(v){v.direction='sendrecv';c.vs=v.sender}return pc.createAnswer()}).then(function(a){
    return pc.setLocalDescription(a).then(function(){return c.N.callSet(c.id,{answer:{type:a.type,sdp:a.sdp}})}).then(function(){c.q.forEach(c.send)})})}).catch(function(e){fail(c,e)})};
- no.onclick=function(){end('Chamada encerrada')};
+ no.onclick=function(){end('Chamada encerrada',false,(C&&C.inc)?'decl':'hang')};
  function setMic(c,off){if(!c.ms)return;c.muted=off;c.ms.getAudioTracks()[0].enabled=!off;mu.classList.toggle('off',off)}
  mu.onclick=function(){var c=C;if(!c||!c.ms)return;if(c.deaf){c.deaf=false;de.classList.remove('off');if(c.au)c.au.muted=false}setMic(c,!c.muted)};
  de.onclick=function(){var c=C;if(!c)return;c.deaf=!c.deaf;de.classList.toggle('off',c.deaf);if(c.au)c.au.muted=c.deaf;setMic(c,c.deaf)};
- var _stop=nxStop;nxStop=function(){end();_stop()};
- var _start=nxStart;nxStart=function(u){_start(u);nxC().then(function(N){if(!CLOUD.on)return;CLOUD.w.push(N.callIn(function(L){L.forEach(function(d){
-  if(seen[d.id]||Math.abs(Date.now()-d.t)>60000)return;seen[d.id]=1;if(C)return N.callSet(d.id,{busy:true}).catch(function(){});incoming(N,d)})}))}).catch(function(){})};
+ var KEEPC=0;var _stop=nxStop;nxStop=function(){if(!KEEPC)end();_stop()};
+ var _start=nxStart;nxStart=function(u){KEEPC=(C&&C.me===u)?1:0;try{_start(u)}finally{KEEPC=0}nxC().then(function(N){if(!CLOUD.on)return;CLOUD.w.push(N.callIn(function(L){L.forEach(function(d){
+  if(seen[d.id]||Math.abs(Date.now()-d.t)>60000)return;seen[d.id]=1;if(C&&!C.tick&&!C.inc&&Date.now()-(C.t0||0)>90000)end('A chamada anterior não conectou',false,'to');if(C)return N.callSet(d.id,{busy:true}).catch(function(){});incoming(N,d)})}))}).catch(function(){})};
+ var _lk=lock;lock=function(){if(C){arm();return}_lk()};
  var btn=el('button','ic','📞');btn.id='callb';btn.type='button';btn.style.display='none';btn.setAttribute('aria-label','Ligar');$('hm').parentNode.insertBefore(btn,$('hm'));
  btn.onclick=function(){if(cloudDM())start(key.slice(3))};
  var _open=openChat;openChat=function(){_open.apply(this,arguments);btn.style.display=cloudDM()?'':'none'};
