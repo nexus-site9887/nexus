@@ -452,6 +452,30 @@ body.rm .fxl{display:none}
 @keyframes cpulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.5)}100%{box-shadow:0 0 0 22px rgba(255,255,255,0)}}
 #callov:has(.cbar button.off[title=Mutar]) .ctile:nth-child(2)::after{content:'🔇';position:absolute;right:12px;bottom:12px;background:#da373c;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:15px}
 #callov.focus .ctiles{display:none}#callov.focus video{flex:1;max-height:none}
+#callov{padding-top:calc(12px + env(safe-area-inset-top));gap:12px;background:#0f1012}
+#callov .chd{width:100%;max-width:560px;display:flex;align-items:center;gap:10px}
+#callov .chm{flex:1;min-width:0;text-align:center;background:#1b1c20;border-radius:22px;padding:7px 14px}
+#callov .chm h2{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#callov .chm p{font-size:12px}
+#callov .cmin{position:static;flex:none;width:46px;height:46px;border-radius:16px;background:#1b1c20}
+#callov .cch{flex:none;width:46px;height:46px;border-radius:16px;background:#1b1c20}#callov .cch svg{width:22px;height:22px}
+#callov .ctiles{gap:10px;margin-top:0}
+#callov .ctile{background:#000;border-radius:28px;border:2px solid transparent}
+#callov .ctile.talk{border-color:#23a55a}
+#callov .ctile .av{width:84px;height:84px;font-size:30px}
+#callov .ctile span{left:50%;right:auto;transform:translateX(-50%);bottom:14px;background:rgba(40,42,48,.85);border-radius:10px;padding:4px 10px;font-size:13px;white-space:nowrap}
+#callov .ctile:nth-child(2)::after{right:auto!important;left:calc(50% + 40px);bottom:14px!important;width:24px!important;height:24px!important;font-size:12px!important}
+#callov .cadd{width:100%;max-width:420px;display:flex;align-items:center;gap:14px;text-align:left;border-radius:22px;padding:16px 18px;height:auto;background:#050506;color:#fff;font:inherit}
+#callov .cadd svg{width:26px;height:26px;flex:none}#callov .cadd span{flex:1;display:block}#callov .cadd b{display:block;font-size:16px;font-weight:600}#callov .cadd small{display:block;font-size:13px;color:#b5bac1;margin-top:2px}
+#callov .cadd svg:last-child{width:24px;height:24px;color:#b5bac1}
+#callov .cdock{width:100%;max-width:420px;position:relative;padding-top:10px;background:#1b1c20;border-radius:30px;border:1px solid rgba(255,255,255,.06);box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#callov .cgrab{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:36px;height:4px;border-radius:3px;background:#4e5058}
+#callov .cdock .cbar{background:transparent;box-shadow:none;justify-content:space-around;padding:12px 10px 14px;gap:6px;border-radius:0}
+#callov .cdock .cbar button{background:transparent;width:60px;height:60px;border-radius:18px}
+#callov .cdock .cbar button.off{background:rgba(255,255,255,.14);color:#fff}
+#callov .cdock .cbar .cn{background:#da373c;width:92px;border-radius:18px}
+#callov .cdock .cbar .cy{background:#23a55a;width:92px;border-radius:18px}
+.ntbn{display:flex;align-items:center;gap:12px;overflow:hidden;padding:12px 14px 14px}.ntbn .av{width:44px;height:44px;flex:none}.ntbn .ntx{min-width:0;flex:1}
+.ntbn.on::after{content:'';position:absolute;left:0;bottom:0;height:3px;background:#5865f2;animation:ntp 4.5s linear forwards}@keyframes ntp{from{width:0}to{width:100%}}
 </style>
 <script>window.NXP=new Promise(function(r){window.__nxr=r});</script>
 <script type="module">
@@ -2940,6 +2964,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Tela de chamada nova, parecida com a do Discord: cabeçalho com minimizar e bate-papo, cartão grande preto com o avatar, cartão para adicionar pessoas e barra de controles flutuante. O aviso de mensagem agora mostra a foto e uma barrinha de tempo.',
  'Avisos do app como no Discord: mensagens e pedidos entram na caixa de entrada, mensagens seguidas da mesma pessoa se juntam, faixa no topo com o app aberto, e opções de prévia e faixa nas configurações.',
  'Notificações no estilo do Discord: abas Para você, Não lidas, Menções e Mensagens, separadas por Hoje e Ontem, com marcar tudo como lido, dispensar e limpar.',
  'Novo: ao criar a conta você escolhe dia, mês e ano de nascimento (mínimo 13 anos), como no Discord. A data fica em Conta, junto com a data de criação.',
@@ -3237,14 +3262,14 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='49';
+var NXBUILD='50';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
 var _bnT=null;
-function ntBanner(title,body,open){if(!PF.nbnr)return;var b=document.getElementById('ntbn');if(!b){b=el('div','ntbn');b.id='ntbn';b.setAttribute('role','status');document.body.appendChild(b)}
- b.innerHTML='';b.appendChild(el('b',null,title));b.appendChild(el('span',null,body));
- b.onclick=function(){b.classList.remove('on');if(open)open()};b.classList.add('on');clearTimeout(_bnT);_bnT=setTimeout(function(){b.classList.remove('on')},4500)}
+function ntBanner(title,body,open,who){if(!PF.nbnr)return;var b=document.getElementById('ntbn');if(!b){b=el('div','ntbn');b.id='ntbn';b.setAttribute('role','status');document.body.appendChild(b)}
+ b.innerHTML='';var tx=el('div','ntx');tx.appendChild(el('b',null,title));tx.appendChild(el('span',null,body));try{if(who)b.appendChild(av(who))}catch(e){}b.appendChild(tx);
+ b.onclick=function(){b.classList.remove('on');if(open)open()};b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(_bnT);_bnT=setTimeout(function(){b.classList.remove('on')},4500)}
 nxNotify=function(title,body,tag,kind,openFn){
  if(!PF.nt)return;if(kind==='dm'&&!PF.ndm)return;if(kind==='req'&&!PF.nreq)return;
  body=String(body||'').slice(0,140);var shown=PF.nprev?body:(kind==='dm'?'Nova mensagem':body);
@@ -3257,7 +3282,7 @@ nxNotify=function(title,body,tag,kind,openFn){
  if(document.hidden){
   if(window.NexoNotify){try{if(NexoNotify.can())NexoNotify.show(String(title),shown,String(tag||''))}catch(e){}return}
   if('Notification' in window&&Notification.permission==='granted'){try{var n=new Notification(title,{body:shown,tag:tag||undefined});n.onclick=function(){try{window.focus()}catch(e){}n.close();if(open)open()}}catch(e){}}
- }else if(kind!=='call'){ntBanner(title,shown,open)}};
+ }else if(kind!=='call'){ntBanner(title,shown,open,kind==='dm'?title:'')}};
 /* ---------- Caixa de entrada (notificações no estilo do Discord) ---------- */
 var NTAB='all';
 function ntKind(n){return n.k||(n.w==='Nexo'?'sys':(/@/.test(n.t||'')?'men':'msg'))}
@@ -3326,7 +3351,16 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
  [mu,de,sh].forEach(function(b){new MutationObserver(syncIc).observe(b,{attributes:true,attributeFilter:['class']})});
  vd.autoplay=true;vd.muted=true;vd.playsInline=true;vd.onclick=function(){var f=vd.requestFullscreen||vd.webkitEnterFullscreen;if(f)f.call(vd)};
  var isApp=/;\s*wv\)|\bwv\b/.test(navigator.userAgent);var canShare=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
- [sh,mu,de,yes,no].forEach(function(b){row.appendChild(b)});[mini,nm,st,vd,tiles,row].forEach(function(x){ov.appendChild(x)});
+ [sh,mu,de,yes,no].forEach(function(b){row.appendChild(b)});
+ var CHAT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>',
+  ADD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>',
+  CHV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>';
+ var top=el('div','chd'),mid=el('div','chm'),cch=btn('','Abrir o bate-papo','cch');cch.innerHTML=CHAT;mid.appendChild(nm);mid.appendChild(st);top.appendChild(mini);top.appendChild(mid);top.appendChild(cch);
+ var add=el('button','cadd');add.type='button';add.innerHTML=ADD+'<span><b>Adicionar pessoas ao bate-papo em voz</b><small>Avise o grupo que você está aqui!</small></span>'+CHV;
+ add.onclick=function(){toast('Chamadas em grupo chegam em breve')};
+ var dock=el('div','cdock');dock.appendChild(el('i','cgrab'));dock.appendChild(row);
+ [top,vd,tiles,add,dock].forEach(function(x){ov.appendChild(x)});
+ cch.onclick=function(){var c=C;if(!c)return;ov.classList.remove('on');mb.classList.add('on');try{cur=-1;renderHome();openChat('dm:'+c.o,'@'+c.o,true,c.o)}catch(e){}};
  document.body.appendChild(mb);
  mini.onclick=function(){ov.classList.remove('on');mb.classList.add('on')};
  mb.onclick=function(){mb.classList.remove('on');ov.classList.add('on')};
@@ -3373,7 +3407,7 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
    c.scr=m;t.onended=function(){stopShare(c)};return c.vs.replaceTrack(t).then(function(){sh.classList.add('off');return c.N.callSet(c.id,c.mine==='ca'?{sa:true}:{sb:true})})
   }).catch(function(e){if(e&&e.name!=='NotAllowedError'){stopShare(c);toast('Não deu para compartilhar a tela')}})})};document.body.appendChild(ov);
  function show(o,txt,inc){nm.textContent='@'+o;st.textContent=txt;tiles.innerHTML='';tile(o);tile(meU);
-  yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display=inc?'none':'';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mb.classList.remove('on');ov.classList.add('on')}
+  add.style.display=inc?'none':'';yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display=inc?'none':'';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mb.classList.remove('on');ov.classList.add('on')}
  function end(msg,keep,why){var c=C;if(!c)return;C=null;clearTimeout(c.to);clearInterval(c.tick);if(c.un)c.un();if(c.pc)c.pc.close();
   if(c.ms)c.ms.getTracks().forEach(function(t){t.stop()});if(c.au)c.au.srcObject=null;silence();mb.classList.remove('on');if(c.nat){c.nat=false;nat.stop()}if(c.pv)c.pv.close();if(c.scr)c.scr.getTracks().forEach(function(t){t.stop()});vd.srcObject=null;view(false);ov.classList.remove('on');
   if(c.id&&!keep){var N0=c.N,i0=c.id;N0.callSet(i0,{ended:{by:meU,why:why||'hang'}}).catch(function(){}).then(function(){setTimeout(function(){N0.callDel(i0).catch(function(){})},2500)})}if(msg)toast(msg)}
