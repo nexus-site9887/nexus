@@ -25,9 +25,24 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: actions/cache@v4
+        id: chave
         with:
           path: ~/.android/debug.keystore
           key: nexo-chave
+      - name: Conferir a chave de assinatura
+        env:
+          KS_B64: ${{ secrets.NEXO_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Usando a chave fixa do segredo NEXO_KEYSTORE_B64"
+          fi
+          if [ -f ~/.android/debug.keystore ]; then
+            echo "Chave de assinatura encontrada"
+          else
+            echo "::warning::Não achei a chave guardada. Esta versão vai ser assinada com uma chave NOVA e o Android não deixa atualizar por cima do app antigo: desinstale o Nexo e instale de novo, uma vez."
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -222,7 +237,7 @@ jobs:
             Updater(MainActivity a) { this.a = a; }
 
             void tell(String s, int p) {
-              a.runOnUiThread(() -> a.web.evaluateJavascript("window.nxUpd&&window.nxUpd('" + s + "'," + p + ")", null));
+              a.runOnUiThread(() -> a.web.evaluateJavascript("window.nxUpd&&window.nxUpd(" + org.json.JSONObject.quote(s) + "," + p + ")", null));
             }
 
             @JavascriptInterface public int version() {
@@ -248,7 +263,7 @@ jobs:
               try {
                 HttpURLConnection c = (HttpURLConnection) new URL(URL_APK).openConnection();
                 c.setConnectTimeout(15000); c.setReadTimeout(30000);
-                if (c.getResponseCode() != 200) throw new IOException("http");
+                if (c.getResponseCode() != 200) throw new IOException("http " + c.getResponseCode());
                 long total = c.getContentLength(), done = 0;
                 PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 sp.setAppPackageName(a.getPackageName());
@@ -269,7 +284,8 @@ jobs:
                 }
               } catch (Exception e) {
                 if (id >= 0) try { pi.abandonSession(id); } catch (Exception x) {}
-                tell("erro", 0);
+                String m = String.valueOf(e.getMessage());
+                tell((e instanceof IOException ? "rede|" : "erro|") + m, 0);
               }
               busy = false;
             }
@@ -280,7 +296,14 @@ jobs:
                 Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (ask != null) a.startActivity(ask);
                 tell("confirm", 100);
-              } else if (st != PackageInstaller.STATUS_SUCCESS) tell("erro", 0);
+              } else if (st != PackageInstaller.STATUS_SUCCESS) {
+                String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                String k = st == PackageInstaller.STATUS_FAILURE_ABORTED ? "cancel"
+                  : (st == PackageInstaller.STATUS_FAILURE_CONFLICT || st == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) ? "conflito"
+                  : st == PackageInstaller.STATUS_FAILURE_STORAGE ? "espaco"
+                  : st == PackageInstaller.STATUS_FAILURE_BLOCKED ? "bloqueado" : "erro";
+                tell(k + "|" + (m == null ? "" : m), 0);
+              }
             }
           }
           EOF
@@ -440,6 +463,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           N=$((GITHUB_RUN_NUMBER+100))
+          FP=$(keytool -list -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -i -m1 'fingerprint' | sed 's/.*: *//' | cut -c1-23)
+          echo "Impressão digital da assinatura: $FP"
+          echo "Se esse número mudar de uma versão para outra, o Android recusa a atualização."
+          # nota no release: o aplicativo não mostra, mas dá para comparar entre versões na página do GitHub
           cp app/build/outputs/apk/debug/app-debug.apk nexo.apk
-          gh release create apk-$N nexo.apk --repo "$GITHUB_REPOSITORY" --title "Nexo 1.$N" --notes "Atualização do aplicativo" --latest \
+          gh release create apk-$N nexo.apk --repo "$GITHUB_REPOSITORY" --title "Nexo 1.$N" --notes "Atualização do aplicativo. Assinatura: $FP" --latest \
             || gh release upload apk-$N nexo.apk --repo "$GITHUB_REPOSITORY" --clobber
