@@ -2905,6 +2905,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Novo ícone de orbs.',
  'Corrigido: a bolinha de quem está online voltou a ser verde (estava azul).',
  'Novo: botão Atualizar no aplicativo Android, que baixa e instala a versão nova.',
  "Corrigido: o código de dono agora vale de verdade (a conta é registrada como dono no Firebase). Também dá para ativar em Configurações → Conta → Código de dono.",
@@ -3197,7 +3198,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='44';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='45';CLOUD.sync={prof:'?',wal:'?'};
 /* ===== notificações do sistema (site e aplicativo) ===== */
 function nxNotifState(){if(window.NexoNotify){try{return NexoNotify.can()?'granted':'default'}catch(e){return 'default'}}if(!('Notification' in window))return 'unsupported';return Notification.permission}
 function nxNotifAsk(cb){if(window.NexoNotify){try{NexoNotify.request()}catch(e){}setTimeout(function(){if(cb)cb()},1500);return}if(!('Notification' in window))return cb&&cb();
