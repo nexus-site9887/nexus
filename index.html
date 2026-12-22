@@ -3343,6 +3343,7 @@ var _enter9=enter;enter=function(u,n){_enter9(u,n);setTimeout(nxNotifPrompt,8000
 /* ===== chamada de áudio 1 a 1 (WebRTC; o Firestore só combina a conexão) ===== */
 (function(){
  var C=null,seen={};
+ window.nxCallOn=function(){return !!(C&&C.ms)};
  /* servidores de conexão: o STUN descobre o seu endereço; o TURN (retransmissor) salva a chamada quando o 4G/Wi-Fi bloqueia a conexão direta.
     Para mais estabilidade, crie uma conta grátis em metered.ca e troque as 3 linhas "openrelay" pelas suas. */
  var ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},
@@ -3719,6 +3720,16 @@ function openTeam(){sheet('Gerenciar equipe',function(sh){
 
 applyPrefs();
 boot();
+</script>
+<script>
+/* chamada de voz em segundo plano (aplicativo Android) */
+(function(){
+ if(!window.NexoCall)return;
+ var on=false;
+ setInterval(function(){var now=false;try{now=!!(window.nxCallOn&&window.nxCallOn())}catch(e){}
+  if(now&&!on){on=true;try{NexoCall.start()}catch(e){}}
+  else if(!now&&on){on=false;try{NexoCall.stop()}catch(e){}}},1000);
+})();
 </script>
 <script>
 /* atualização do aplicativo Android (APK) */
