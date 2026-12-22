@@ -184,6 +184,11 @@ i.ps.ps-idle{border-width:0;background:url("data:image/svg+xml,%3Csvg xmlns='htt
 .fld{margin:14px 0}.fld label{display:block;font-size:14px;font-weight:600;color:var(--mu);margin-bottom:6px}
 .fld input,.pw input{width:100%;padding:14px;border:0;border-radius:12px;background:var(--e1);color:var(--text);font:inherit;font-size:16px;outline:2px solid transparent}
 .fld input:focus,.pw input:focus{outline-color:var(--blurple)}
+.ntbn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;z-index:99999;background:var(--e2);color:var(--text);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.45);transform:translateY(-140%);transition:transform .25s;cursor:pointer;border:1px solid rgba(255,255,255,.08)}
+.ntbn.on{transform:none}.ntbn b{display:block;font-size:15px}.ntbn span{display:block;font-size:14px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dob{display:grid;grid-template-columns:1fr 1.6fr 1.1fr;gap:8px}
+.dob select{width:100%;padding:14px 10px;border:0;border-radius:12px;background:var(--e1);color:var(--text);font:inherit;font-size:16px;outline:2px solid transparent;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.dob select:focus{outline-color:var(--blurple)}
 .fld textarea{width:100%;min-height:130px;padding:14px;border:0;border-radius:12px;background:var(--e1);color:var(--text);font:inherit;font-size:14px;outline:2px solid transparent;resize:vertical;word-break:break-all}.fld textarea:focus{outline-color:var(--blurple)}
 .pw{position:relative}.pw input{padding-right:84px}.pw button{position:absolute;right:6px;top:6px;bottom:6px;padding:0 12px;color:#8ea1ff;font-weight:600;font-size:14px}
 .pri{width:100%;background:var(--blurple);color:#fff;font-weight:700;padding:14px;border-radius:12px;font-size:16px;margin-top:10px}
@@ -973,6 +978,20 @@ function isOwner(u){return Object.prototype.hasOwnProperty.call(owners(),u)}
 var RESERVED=['nexo','admin','administrador','suporte','support','staff','moderador','mod','system','sistema','oficial','official','everyone','here','todos','__proto__','constructor','prototype'];
 /* Registro de nomes de usuário. Hoje consulta só este aparelho (localStorage) mais os contatos da demo.
    Para valer entre pessoas de verdade, check() e a gravação em doSetup() precisam falar com um servidor. */
+function dobYears(){var y=new Date().getFullYear(),h='';for(var i=y;i>=y-120;i--)h+='<option value="'+i+'">'+i+'</option>';return h}
+function dobFill(){var e=document.getElementById('rdy');if(e&&e.options.length<3)e.insertAdjacentHTML('beforeend',dobYears());
+ var d=document.getElementById('rdd'),m=document.getElementById('rdm');if(d&&m&&!d.__nx){d.__nx=1;
+  var fix=function(){var y=+document.getElementById('rdy').value||2000,mo=+m.value,n=mo?new Date(y,mo,0).getDate():31;
+   for(var i=0;i<d.options.length;i++){var v=+d.options[i].value;if(v)d.options[i].hidden=v>n}if(+d.value>n)d.value=''};
+  m.addEventListener('change',fix);document.getElementById('rdy').addEventListener('change',fix)}}
+function dobRead(){var d=+(document.getElementById('rdd')||{}).value,m=+(document.getElementById('rdm')||{}).value,y=+(document.getElementById('rdy')||{}).value;
+ if(!d||!m||!y)return {err:'Escolha o dia, o mês e o ano do seu nascimento.'};
+ var t=new Date(y,m-1,d);if(t.getFullYear()!==y||t.getMonth()!==m-1||t.getDate()!==d)return {err:'Essa data de nascimento não existe.'};
+ var n=new Date(),a=n.getFullYear()-y;if(n.getMonth()<m-1||(n.getMonth()===m-1&&n.getDate()<d))a--;
+ if(a<0)return {err:'Essa data ainda não chegou.'};
+ if(a<13)return {err:'Você precisa ter pelo menos 13 anos para criar uma conta.'};
+ return {v:{d:d,m:m,y:y}}}
+function dobFmt(b){return b?b.d+' de '+['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][b.m-1]+' de '+b.y:''}
 var Reg={
   norm:function(s){return String(s||'').trim().replace(/^@/,'').toLowerCase()},
   validate:function(u){
@@ -1018,7 +1037,7 @@ function copy(txt,msg){
 var LG='<div class="lgn" aria-hidden="true">N</div>';
 var TPL={
  login:function(){return '<div class="ah">'+LG+'<h1>Bem-vindo de volta</h1><p>Entre com seu nome de usuário e sua senha.</p></div><form onsubmit="event.preventDefault();doLogin()"><div class="fld"><label for="lu">Nome de usuário</label><div class="at"><span>@</span><input id="lu" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div><div class="fld"><label for="lp">Senha</label><div class="pw"><input id="lp" type="password" autocomplete="current-password"><button type="button" onclick="eye(\'lp\',this)">Mostrar</button></div></div><div class="err" id="er" role="alert"></div><label class="ckl"><input type="checkbox" id="kp" checked><span>Manter conectado neste aparelho</span></label><button class="pri" id="go">Entrar</button></form><p class="sw">Não tem conta? <button class="lnk" onclick="screen(\'reg\')">Criar conta</button></p>'+''},
- reg:function(){return '<div class="ah">'+LG+'<h1>Criar sua conta</h1><p>Escolha como você quer ser chamado, um nome de usuário só seu e uma senha forte.</p></div><form onsubmit="event.preventDefault();doReg()"><div class="fld"><label for="rd">Nome de exibição</label><input id="rd" autocomplete="nickname" maxlength="32" placeholder="Como as pessoas vão ver você"><p class="mu2">Pode ter espaços e emojis. Não precisa ser único.</p></div><div class="fld"><label for="rn">Nome de usuário</label><div class="at"><span>@</span><input id="rn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" oninput="uCheck()" placeholder="seu.usuario"></div><div class="hint" id="uh" aria-live="polite">Único: só uma pessoa pode usar. Letras, números, ponto e _.</div></div><div class="fld"><label for="rp">Senha</label><div class="pw"><input id="rp" type="password" autocomplete="new-password"><button type="button" onclick="eye(\'rp\',this)">Mostrar</button></div><div class="mt2"><i id="mi"></i></div></div><div class="fld"><label for="rc">Repita a senha</label><input id="rc" type="password" autocomplete="new-password"></div><div class="fld"><label for="ro">Código de dono (opcional)</label><input id="ro" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="Deixe vazio se não tiver"></div><div class="err" id="er" role="alert"></div><button class="pri" id="go">Continuar</button></form>'+'<p class="sw">Já tem conta? <button class="lnk" onclick="screen(\'login\')">Entrar</button></p>'},
+ reg:function(){return '<div class="ah">'+LG+'<h1>Criar sua conta</h1><p>Escolha como você quer ser chamado, um nome de usuário só seu e uma senha forte.</p></div><form onsubmit="event.preventDefault();doReg()"><div class="fld"><label for="rd">Nome de exibição</label><input id="rd" autocomplete="nickname" maxlength="32" placeholder="Como as pessoas vão ver você"><p class="mu2">Pode ter espaços e emojis. Não precisa ser único.</p></div><div class="fld"><label for="rn">Nome de usuário</label><div class="at"><span>@</span><input id="rn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" oninput="uCheck()" placeholder="seu.usuario"></div><div class="hint" id="uh" aria-live="polite">Único: só uma pessoa pode usar. Letras, números, ponto e _.</div></div><div class="fld"><label for="rp">Senha</label><div class="pw"><input id="rp" type="password" autocomplete="new-password"><button type="button" onclick="eye(\'rp\',this)">Mostrar</button></div><div class="mt2"><i id="mi"></i></div></div><div class="fld"><label for="rc">Repita a senha</label><input id="rc" type="password" autocomplete="new-password"></div><div class="fld"><label for="rdd">Data de nascimento</label><div class="dob"><select id="rdd" aria-label="Dia" autocomplete="bday-day"><option value="">Dia</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option></select><select id="rdm" aria-label="Mês" autocomplete="bday-month"><option value="">Mês</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select><select id="rdy" aria-label="Ano" autocomplete="bday-year"><option value="">Ano</option></select></div><p class="mu2">Você precisa ter 13 anos ou mais. Só você vê essa informação.</p></div><div class="fld"><label for="ro">Código de dono (opcional)</label><input id="ro" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="Deixe vazio se não tiver"></div><div class="err" id="er" role="alert"></div><button class="pri" id="go">Continuar</button></form>'+'<p class="sw">Já tem conta? <button class="lnk" onclick="screen(\'login\')">Entrar</button></p>'},
  setup:function(){return '<div class="ah">'+LG+'<h1>Ative a verificação em duas etapas</h1><p>Mesmo que alguém descubra sua senha, não consegue entrar sem o código do seu celular.</p></div><p class="stp">1. Adicione a chave no seu app autenticador</p><p class="mu2">Google Authenticator, Microsoft Authenticator, Authy ou similar. Escolha inserir chave de configuração.</p><div class="kb" id="sk"></div><button class="sec2" onclick="copy(draft.sec,\'Chave copiada\')">Copiar chave</button><p class="sw" style="margin-top:12px"><a class="lnk" id="ol">Abrir no app autenticador</a></p><p class="stp">2. Digite o código que o app mostra</p><form onsubmit="event.preventDefault();doSetup()"><div class="fld"><input id="sc" class="cin" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="000000"></div><div class="err" id="er" role="alert"></div><button class="pri" id="go">Ativar proteção</button></form>'},
  rec:function(){return '<div class="ah">'+LG+'<h1>Guarde seus códigos de recuperação</h1><p>Se você perder o celular, cada código entra uma vez no lugar do código do app. Anote em um lugar seguro. Eles não aparecem de novo.</p></div><div class="rg" id="rg"></div><button class="sec2" onclick="copy(draft.codes.join(\'\\n\'),\'Códigos copiados\')">Copiar códigos</button><label class="ckl"><input type="checkbox" id="ck"><span>Guardei meus códigos em um lugar seguro</span></label><button class="pri" id="go" disabled onclick="enter(draft.n,draft.name)">Entrar no Nexo</button>'},
  imp:function(){return '<div class="ah">'+LG+'<h1>Importar conta</h1><p>Cole o código que você copiou em Configurações → Conta → Exportar minha conta, no outro navegador. Depois entre com sua senha e o código do app autenticador.</p></div><form onsubmit="event.preventDefault();doImport()"><div class="fld"><label for="ic">Código da conta</label><textarea id="ic" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="NEXO1:..."></textarea></div><div class="err" id="er" role="alert"></div><button class="pri" id="go">Importar</button></form><p class="sw"><button class="lnk" onclick="screen(\'login\')">Voltar</button></p>'},
@@ -1108,7 +1127,7 @@ function enter(user,name){
   if(modBlock(user))return;
   saveSess(user);
   draft=null;var t=JSON.parse(INIT);D=t[0];M=t[1];UNR=t[2];S=t[3];
-  meU=user;themeU=user;applyTheme(themeFor(user));prof=normProf(loadRaw(user),name);if(!(loadRaw(user)||{}).since)saveProf();REQ=JSON.parse(REQ0);ntRead=false;applyProf();updReq();updBell();gNotify();modNotify();
+  meU=user;themeU=user;applyTheme(themeFor(user));prof=normProf(loadRaw(user),name);if(window.NXBIRTH&&!prof.birth){prof.birth=window.NXBIRTH;window.NXBIRTH=null;saveProf()}if(!(loadRaw(user)||{}).since)saveProf();REQ=JSON.parse(REQ0);ntRead=false;applyProf();updReq();updBell();gNotify();modNotify();
   $('au').style.display='none';closeMe();closeChat();closeS();cur=-1;renderHome();arm();
 }
 function arm(){clearTimeout(idle);if(window.PF&&PF.lk===0)return;idle=setTimeout(lock,((window.PF&&PF.lk)||10)*60000)}
@@ -1131,7 +1150,7 @@ function themeFor(u){var m=sget('nexo.themes');return (m&&typeof m==='object'&&!
 applyTheme(sget('nexo.theme'));
 /* ---------- preferências do app (Nexo 0.13) ---------- */
 var PFD={fs:100,rm:(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)?1:0,hc:0,bt:0,cmp:0,av:1,ts:1,typs:1,typn:1,bemo:1,
- nt:1,nsnd:1,ndm:1,nmen:1,nreq:1,dnd:0,vs:40,vauto:1,vns:1,vol:100,lnk:1,lext:1,rqw:'todos',act:1,anl:1,pers:1,
+ nt:1,nsnd:1,ndm:1,nmen:1,nreq:1,nprev:1,nbnr:1,dnd:0,vs:40,vauto:1,vns:1,vol:100,lnk:1,lext:1,rqw:'todos',act:1,anl:1,pers:1,
  cld:30,famr:0,hf:'24',lk:0,ico:'violeta',pxd:0,pxa:0,dev:0};
 var PF=(function(){var s=sget('nexo.prefs')||{},o={};if(typeof s!=='object')s={};
  Object.keys(PFD).forEach(function(k){var v=Object.prototype.hasOwnProperty.call(s,k)?s[k]:PFD[k];
@@ -1242,6 +1261,8 @@ function openExport(){sheet('Exportar minha conta',function(sh){
 function openAccount(){sheet('Conta',function(sh){
   sh.appendChild(row(meAv(false),prof.name,'@'+meU+' · Editar perfil',function(){closeSheet();editName()}));
   sh.appendChild(row(null,'Copiar nome de usuário','@'+meU,function(){copyTxt('@'+meU,'Usuário copiado')}));
+  sh.appendChild(row(null,'Conta criada em',plusFmt(prof.since),function(){}));
+  sh.appendChild(row(null,'Data de nascimento',prof.birth?dobFmt(prof.birth):'Não informada · só você vê',function(){}));
   sh.appendChild(row(null,'Exportar minha conta','Levar para outro navegador',openExport));
   sh.appendChild(el('div','sl','Segurança'));
   sh.appendChild(row(null,'Trocar senha','Escolher uma senha nova',openChangePw));
@@ -1561,6 +1582,9 @@ function openNotifSet(){sheet('Notificações',function(sh){
  sh.appendChild(tgRow('chat','Mensagens diretas','','ndm'));
  sh.appendChild(tgRow('hash','Menções em canais','','nmen'));
  sh.appendChild(tgRow('user','Pedidos de mensagem','','nreq'));
+ sh.appendChild(el('div','sl','Como avisar'));
+ sh.appendChild(tgRow('chat','Mostrar prévia da mensagem','Desligado: só aparece "Nova mensagem"','nprev'));
+ sh.appendChild(tgRow('bell','Aviso dentro do app','Faixa no topo quando chega algo e você está em outra conversa','nbnr'));
  sh.appendChild(el('div','sl','Som'));
  sh.appendChild(tgRow('snd','Sons de notificação','Toca ao receber uma mensagem','nsnd'));
  sh.appendChild(row(ic('snd',22),'Testar som','',function(){ping()}));
@@ -1672,7 +1696,7 @@ var BIG_COST=3000;                      /* preço em orbs */
 var BIG_END=new Date(2027,1,21).getTime(); /* venda encerra no fim de 20/02/2027 (2 meses a partir de 20/12/2026) */
 function bigEnded(){return Date.now()>=BIG_END}
 function bigDays(){return Math.max(1,Math.ceil((BIG_END-Date.now())/86400000))}
-var PD={name:'',pron:'',bio:'',banner:'#5865f2',acc:'#8b5cf6',emoji:'',fx:'none',pfr:'none',npl:'none',tag:'',conn:[],actk:'',actn:'',avc:'#8fb0d1',st:'on',photo:'',bimg:'',ring:'none',ns:'plain',nf:'sans',cs:'',cu:0,note:'',since:0,plus:0,plusEnd:0,plusAdd:0,msgs:0,nox:0,vis:[],show:null};
+var PD={name:'',pron:'',bio:'',banner:'#5865f2',acc:'#8b5cf6',emoji:'',fx:'none',pfr:'none',npl:'none',tag:'',conn:[],actk:'',actn:'',avc:'#8fb0d1',st:'on',photo:'',bimg:'',ring:'none',ns:'plain',nf:'sans',cs:'',cu:0,note:'',birth:null,since:0,plus:0,plusEnd:0,plusAdd:0,msgs:0,nox:0,vis:[],show:null};
 var CONN_T={github:['GitHub','https://github.com/'],youtube:['YouTube','https://youtube.com/@'],twitch:['Twitch','https://twitch.tv/'],instagram:['Instagram','https://instagram.com/'],tiktok:['TikTok','https://tiktok.com/@'],x:['X (Twitter)','https://x.com/'],steam:['Steam','https://steamcommunity.com/id/'],spotify:['Spotify','']};
 var ACT_K={play:'Jogando',listen:'Ouvindo',watch:'Assistindo',comp:'Competindo em'};
 var COLS=['#5865f2','#7c3aed','#db2777','#e5383b','#f97316','#eab308','#23a55a','#0d9488','#0284c7','#64748b'];
@@ -1709,6 +1733,7 @@ function normProf(p,name){
   o.photo=okImg(p.photo)?p.photo:'';o.bimg=okImg(p.bimg)?p.bimg:'';
   o.ring=inList(p.ring,RINGS)?p.ring:'none';o.ns=inList(p.ns,NS)?p.ns:'plain';o.nf=inList(p.nf,NF)?p.nf:'sans';
   o.cs=cleanText(p.cs,80);o.cu=(typeof p.cu==='number'&&isFinite(p.cu))?p.cu:0;o.note=cleanText(p.note,500,1);
+  o.birth=(p.birth&&typeof p.birth==='object'&&p.birth.y>1900&&p.birth.y<=new Date().getFullYear()&&p.birth.m>=1&&p.birth.m<=12&&p.birth.d>=1&&p.birth.d<=31)?{d:p.birth.d|0,m:p.birth.m|0,y:p.birth.y|0}:null;
   o.since=(typeof p.since==='number'&&p.since>0&&p.since<=Date.now())?p.since:Date.now();
   o.plus=(typeof p.plus==='number'&&p.plus>0&&p.plus<=Date.now())?p.plus:0;var legacyAdd=Math.max(1,parseInt(p.plusAdd,10)||1);
   o.plusEnd=(typeof p.plusEnd==='number'&&p.plusEnd>0&&p.plusEnd<=Date.now()+1200*PM)?p.plusEnd:0;
@@ -2513,11 +2538,12 @@ doReg=async function(){
  if(p.length<8||!/[a-z]/i.test(p)||!/\d/.test(p))return showErr('A senha precisa ter 8 caracteres ou mais, com letras e números.');
  if(p.toLowerCase().indexOf(n)>=0||COMMON.indexOf(p.toLowerCase())>=0)return showErr('Escolha uma senha mais difícil de adivinhar.');
  if(p!==c)return showErr('As senhas não são iguais.');
+ var bd=dobRead();if(bd.err)return showErr(bd.err);window.NXBIRTH=bd.v;
  var oc=((($('ro')||{}).value)||'').toUpperCase().replace(/[^A-Z0-9]/g,''),isOw=false;
- if(oc){oc=(oc.match(/.{1,4}/g)||[]).join('-');isOw=(await sha('nexo-owner:'+oc))===OWNER_HASH;if(!isOw)return showErr('Código de dono inválido.')}
+ if(oc){oc=(oc.match(/.{1,4}/g)||[]).join('-');isOw=(await sha('nexo-owner:'+oc))===OWNER_HASH;if(!isOw){window.NXBIRTH=null;return showErr('Código de dono inválido.')}}
  busy(true);
  try{var N=await nxC();await N.register(n,nm.v,p,isOw?oc:'');KEEP=true;if(isOw){var ow=owners();ow[n]=1;sset(OWNK,ow);if(window.NXOWN===0)setTimeout(function(){toast('Código aceito, mas o Firebase recusou: falta a regra "owners" (veja as instruções).')},2500)}}
- catch(e){busy(false);return showErr(nxErr(e))}
+ catch(e){window.NXBIRTH=null;busy(false);return showErr(nxErr(e))}
 };
 doLogin=async function(){
  var n=Reg.norm($('lu').value),p=$('lp').value;
@@ -2914,6 +2940,9 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Avisos do app como no Discord: mensagens e pedidos entram na caixa de entrada, mensagens seguidas da mesma pessoa se juntam, faixa no topo com o app aberto, e opções de prévia e faixa nas configurações.',
+ 'Notificações no estilo do Discord: abas Para você, Não lidas, Menções e Mensagens, separadas por Hoje e Ontem, com marcar tudo como lido, dispensar e limpar.',
+ 'Novo: ao criar a conta você escolhe dia, mês e ano de nascimento (mínimo 13 anos), como no Discord. A data fica em Conta, junto com a data de criação.',
  'Chamada com cartões coloridos e foco no vídeo; servidores com banner, atalhos e categorias recolhíveis.',
  'Novo ícone de orbs.',
  'Corrigido: a bolinha de quem está online voltou a ser verde (estava azul).',
@@ -3208,7 +3237,56 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='46';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='49';
+
+
+/* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
+var _bnT=null;
+function ntBanner(title,body,open){if(!PF.nbnr)return;var b=document.getElementById('ntbn');if(!b){b=el('div','ntbn');b.id='ntbn';b.setAttribute('role','status');document.body.appendChild(b)}
+ b.innerHTML='';b.appendChild(el('b',null,title));b.appendChild(el('span',null,body));
+ b.onclick=function(){b.classList.remove('on');if(open)open()};b.classList.add('on');clearTimeout(_bnT);_bnT=setTimeout(function(){b.classList.remove('on')},4500)}
+nxNotify=function(title,body,tag,kind,openFn){
+ if(!PF.nt)return;if(kind==='dm'&&!PF.ndm)return;if(kind==='req'&&!PF.nreq)return;
+ body=String(body||'').slice(0,140);var shown=PF.nprev?body:(kind==='dm'?'Nova mensagem':body);
+ var open=openFn||(kind==='dm'&&tag?function(){var o=String(tag).slice(3);cur=-1;renderHome();openChat('dm:'+o,title,true,o)}:kind==='req'?function(){openReqs()}:null);
+ if(kind!=='call'){
+  var cnt=1;NT=NT.filter(function(x){if(tag&&x.tag===tag&&!x.r){cnt=(x.cnt||1)+1;return false}return true});
+  NT.unshift({t:title+(cnt>1?' · '+cnt+' mensagens':''),s:shown,w:title,k:kind==='dm'?'msg':kind==='req'?'req':'sys',at:Date.now(),tag:tag||'',cnt:cnt,open:open});
+  NT=NT.slice(0,100);updBell()}
+ if(PF.dnd)return;
+ if(document.hidden){
+  if(window.NexoNotify){try{if(NexoNotify.can())NexoNotify.show(String(title),shown,String(tag||''))}catch(e){}return}
+  if('Notification' in window&&Notification.permission==='granted'){try{var n=new Notification(title,{body:shown,tag:tag||undefined});n.onclick=function(){try{window.focus()}catch(e){}n.close();if(open)open()}}catch(e){}}
+ }else if(kind!=='call'){ntBanner(title,shown,open)}};
+/* ---------- Caixa de entrada (notificações no estilo do Discord) ---------- */
+var NTAB='all';
+function ntKind(n){return n.k||(n.w==='Nexo'?'sys':(/@/.test(n.t||'')?'men':'msg'))}
+function ntStamp(){NT.forEach(function(n){if(!n.at)n.at=Date.now()})}
+function ntAgo(t){var d=Date.now()-t,m=Math.floor(d/60000);if(m<1)return 'agora';if(m<60)return 'há '+m+' min';var h=Math.floor(m/60);if(h<24)return 'há '+h+(h===1?' hora':' horas');
+ var dd=Math.floor(h/24);return dd===1?'ontem':new Date(t).toLocaleDateString('pt-BR',{day:'numeric',month:'short'})}
+function ntDay(t){var a=new Date(),b=new Date(t),k=function(x){return x.getFullYear()*400+x.getMonth()*32+x.getDate()};var d=k(a)-k(b);return d<=0?'Hoje':d===1?'Ontem':'Anteriores'}
+updBell=function(){ntStamp();var n=(!PF.nt||PF.dnd)?0:NT.filter(function(x){return !x.r}).length,b=$('bi');if(!b)return;b.style.display=n?'':'none';b.textContent=n>99?'99+':n};
+openNotifs=function(){ntStamp();var y=$('sheet').scrollTop;sheet('Caixa de entrada',function(sh){
+  var un=NT.filter(function(x){return !x.r}).length,mn=NT.filter(function(x){return ntKind(x)==='men'}).length;
+  var tabs=[['all','Para você'],['unr','Não lidas'+(un?' · '+un:'')],['men','Menções'+(mn?' · '+mn:'')],['msg','Mensagens']];
+  var fc=el('div','chs');tabs.forEach(function(t){var c=el('button',NTAB===t[0]?'on':null,t[1]);c.type='button';c.onclick=function(){NTAB=t[0];openNotifs()};fc.appendChild(c)});sh.appendChild(fc);
+  if(REQ.length&&PF.nreq&&PF.rqw!=='ninguem')sh.appendChild(row(ic('user',22),'Pedidos de mensagem · '+REQ.length,'Toque para aceitar ou recusar',function(){openReqs()}));
+  var L=NT.filter(function(x){return NTAB==='all'||(NTAB==='unr'&&!x.r)||(NTAB==='men'&&ntKind(x)==='men')||(NTAB==='msg'&&ntKind(x)==='msg')}).sort(function(a,b){return b.at-a.at});
+  if(NT.length){var ab=el('div','rw');ab.style.margin='10px 0';
+   var b1=el('button','b2','Marcar tudo como lido'),b2=el('button','b2','Limpar tudo');b1.type=b2.type='button';
+   b1.onclick=function(){NT.forEach(function(x){x.r=1});updBell();openNotifs();toast('Tudo marcado como lido')};
+   b2.onclick=function(){NT.length=0;updBell();openNotifs();toast('Notificações limpas')};ab.appendChild(b1);ab.appendChild(b2);sh.appendChild(ab)}
+  if(!L.length)sh.appendChild(el('p','mu2',NT.length?(NTAB==='unr'?'Você está em dia: nada não lido.':NTAB==='men'?'Nenhuma menção por enquanto.':'Nada por aqui.'):'Nenhuma notificação por enquanto.'));
+  var last='';
+  L.forEach(function(n){var d=ntDay(n.at);if(d!==last){last=d;sh.appendChild(el('div','sl',d))}
+   var kd=ntKind(n),sub=(kd==='men'?'Menção · ':kd==='sys'?'Sistema · ':kd==='req'?'Pedido · ':'')+(n.s||'')+' · '+ntAgo(n.at);
+   var r=row(av(n.w),(n.r?'':'● ')+n.t,sub,function(){n.r=1;updBell();closeSheet();if(n.open)return n.open();if(kd==='sys')return;cur=n.c;renderHome();openChat(n.c+':'+n.ch,n.ch,false,n.ch)});
+   if(!n.r)r.style.background='rgba(88,101,242,.10)';
+   var x=el('button','mini g','Dispensar');x.type='button';x.onclick=function(e){e.stopPropagation();NT.splice(NT.indexOf(n),1);updBell();openNotifs()};r.appendChild(x);
+   sh.appendChild(r)})});$('sheet').scrollTop=y};
+updBell();
+var _scr3=screen;screen=function(n){_scr3(n);if(n==='reg')dobFill()};
+CLOUD.sync={prof:'?',wal:'?'};
 /* ===== servidores estilo Discord: banner, ações rápidas e categorias recolhíveis ===== */
 var _rhD=renderHome;renderHome=function(){_rhD();var h=$('sh'),sv=cur>=0&&S[cur];h.classList.toggle('banner',!!sv);
  if(!sv){h.style.removeProperty('--sc');return}
