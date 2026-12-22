@@ -83,6 +83,7 @@ jobs:
             <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
             <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
             <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+          <uses-permission android:name="android.permission.WAKE_LOCK"/>
             <application android:label="Nexo" android:theme="@android:style/Theme.Material.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
                   android:configChanges="orientation|screenSize|keyboardHidden"
@@ -94,6 +95,8 @@ jobs:
               </activity>
               <service android:name=".ScreenService" android:exported="false"
                   android:foregroundServiceType="mediaProjection|microphone"/>
+              <service android:name=".CallService" android:exported="false"
+                  android:foregroundServiceType="microphone"/>
             </application>
           </manifest>
           EOF
@@ -117,6 +120,44 @@ jobs:
               } else startForeground(1, n);
               if (ready != null) { ready.run(); ready = null; }
               return START_NOT_STICKY;
+            }
+          }
+          EOF
+          cat > app/src/main/java/dev/nexo/app/CallService.java <<'EOF'
+          package dev.nexo.app;
+          import android.app.*;
+          import android.content.*;
+          import android.content.pm.*;
+          import android.os.*;
+          public class CallService extends Service {
+            PowerManager.WakeLock wl;
+            @Override public IBinder onBind(Intent i) { return null; }
+            @Override public int onStartCommand(Intent i, int f, int id) {
+              try {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                if (nm.getNotificationChannel("ligacao") == null)
+                  nm.createNotificationChannel(new NotificationChannel("ligacao", "Chamada em andamento", NotificationManager.IMPORTANCE_LOW));
+                Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                Notification n = new Notification.Builder(this, "ligacao")
+                  .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+                  .setContentTitle("Chamada em andamento")
+                  .setContentText("Toque para voltar ao Nexo")
+                  .setOngoing(true).setContentIntent(pi).build();
+                if (Build.VERSION.SDK_INT >= 30) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+                else startForeground(2, n);
+                if (wl == null) {
+                  PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                  wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:chamada");
+                  wl.acquire(4 * 60 * 60 * 1000L);
+                }
+              } catch (Exception e) { stopSelf(); }
+              return START_NOT_STICKY;
+            }
+            @Override public void onDestroy() {
+              try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception e) {}
+              wl = null;
+              super.onDestroy();
             }
           }
           EOF
@@ -342,6 +383,21 @@ jobs:
               @JavascriptInterface public void stop() { runOnUiThread(() -> screen.stop()); }
             }
 
+            /* chamada de voz: mantém o microfone ligado com o app em segundo plano */
+            class Call {
+              @JavascriptInterface public void start() {
+                runOnUiThread(() -> {
+                  try {
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+                    startForegroundService(new Intent(MainActivity.this, CallService.class));
+                  } catch (Exception e) {}
+                });
+              }
+              @JavascriptInterface public void stop() {
+                runOnUiThread(() -> { try { stopService(new Intent(MainActivity.this, CallService.class)); } catch (Exception e) {} });
+              }
+            }
+
             class Notif {
               @JavascriptInterface public boolean can() {
                 return Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
@@ -383,7 +439,7 @@ jobs:
               screen.resize();
             }
 
-            @Override protected void onDestroy() { screen.stop(); super.onDestroy(); }
+            @Override protected void onDestroy() { screen.stop(); try { stopService(new Intent(this, CallService.class)); } catch (Exception e) {} super.onDestroy(); }
 
             @Override protected void onCreate(Bundle state) {
               super.onCreate(state);
@@ -392,6 +448,7 @@ jobs:
               screen = new Screen(this);
               web.addJavascriptInterface(new Bridge(), "NexoScreen");
               web.addJavascriptInterface(new Notif(), "NexoNotify");
+              web.addJavascriptInterface(new Call(), "NexoCall");
               web.addJavascriptInterface(new Dev(), "NexoDevice");
             updater = new Updater(this);
             web.addJavascriptInterface(updater, "NexoUpdate");
