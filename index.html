@@ -2964,6 +2964,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Botão Atualizar do aplicativo agora diz o motivo quando não instala (assinatura diferente, sem espaço, sem internet, cancelado) e oferece baixar o APK.',
  'Chamadas mais estáveis: ligar um para o outro ao mesmo tempo agora conecta, ligar de novo depois de uma queda funciona, o microfone tenta de novo sozinho, a conexão ganhou um retransmissor para redes que bloqueiam, e a transmissão de tela avisa o que deu errado em vez de travar.',
  'Tela de chamada nova, parecida com a do Discord: cabeçalho com minimizar e bate-papo, cartão grande preto com o avatar, cartão para adicionar pessoas e barra de controles flutuante. O aviso de mensagem agora mostra a foto e uma barrinha de tempo.',
  'Avisos do app como no Discord: mensagens e pedidos entram na caixa de entrada, mensagens seguidas da mesma pessoa se juntam, faixa no topo com o app aberto, e opções de prévia e faixa nas configurações.',
@@ -3263,7 +3264,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='51';
+var NXBUILD='52';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
@@ -3727,6 +3728,7 @@ boot();
  var API='https://api.github.com/repos/nexus-site9887/nexus/releases/latest';
  var APK='https://github.com/nexus-site9887/nexus/releases/latest/download/nexo.apk';
  var box,txt,btn,last=0;
+ function go(){if(upd){btn.disabled=true;txt.textContent='Preparando…';upd.install()}else location.href=APK}
  function show(){
   if(box)return;
   box=document.createElement('div');
@@ -3734,7 +3736,7 @@ boot();
   txt=document.createElement('div');txt.style.flex='1';txt.textContent='Nova versão do aplicativo';
   btn=document.createElement('button');btn.type='button';btn.textContent='Atualizar';
   btn.style.cssText='border:0;border-radius:10px;padding:10px 16px;background:#5865f2;color:#fff;font-weight:700';
-  btn.onclick=function(){if(upd){btn.disabled=true;txt.textContent='Preparando…';upd.install()}else location.href=APK};
+  btn.onclick=go;
   var x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Fechar');
   x.style.cssText='border:0;background:none;color:#b5bac1;font-size:16px;padding:6px';
   x.onclick=function(){box.remove();box=null};
@@ -3742,8 +3744,16 @@ boot();
  }
  window.nxUpd=function(s,p){
   if(!box)return;
-  btn.disabled=s==='down';
-  txt.textContent=s==='down'?'Baixando… '+p+'%':s==='perm'?'Ative “Permitir desta fonte”, volte e toque em Atualizar':s==='confirm'?'Confirme em “Atualizar” na janela do Android':'Não deu para atualizar. Tente de novo';
+  s=String(s);var i=s.indexOf('|'),k=i<0?s:s.slice(0,i),m=i<0?'':s.slice(i+1).slice(0,90);
+  btn.disabled=k==='down';btn.textContent='Atualizar';btn.onclick=go;
+  var T={down:'Baixando… '+p+'%',perm:'Ative “Permitir desta fonte”, volte e toque em Atualizar',confirm:'Confirme em “Atualizar” na janela do Android',
+   cancel:'Instalação cancelada. Toque em Atualizar para tentar de novo.',
+   espaco:'Sem espaço no celular para atualizar. Libere espaço e tente de novo.',
+   bloqueado:'O Android bloqueou a instalação. Se aparecer o aviso do Play Protect, escolha instalar mesmo assim.',
+   rede:'Não consegui baixar a atualização'+(m?' ('+m+')':'')+'. Confira a internet e tente de novo.',
+   conflito:'O Android recusou: a assinatura do app instalado é diferente da nova versão. Desinstale o Nexo e instale de novo, só desta vez.'+(m?' ('+m+')':'')};
+  txt.textContent=T[k]||('Não deu para atualizar'+(m?' ('+m+')':'')+'. Tente de novo');
+  if(k==='conflito'){btn.textContent='Baixar APK';btn.onclick=function(){location.href=APK}}
  };
  function check(){
   if(Date.now()-last<9e5)return;last=Date.now();
