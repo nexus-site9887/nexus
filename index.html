@@ -2785,6 +2785,9 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Transmitir a tela: o botão (🖥️) aparece no aplicativo Android e no site pelo PC. No site pelo celular só dá para assistir a tela de quem transmite.',
+ 'Corrigido: o aviso “Atualização disponível” continuava aparecendo depois de tocar em Atualizar.',
+ 'Novo: transmitir a tela do celular durante a chamada (pelo aplicativo Android).',
  'Corrigido: chamada presa em “Conectando…” que fazia as próximas ligações caírem na hora.',
  'Chamada com visual novo: avatares com anel de quem está falando, toque, ensurdecer e minimizar para continuar no chat.',
  'Novo: compartilhar a tela durante a chamada (transmitir pelo PC, assistir no PC e no celular).',
@@ -2803,17 +2806,20 @@ var NXNOTES=[
  'Mensagens completas: responder, editar, apagar, reagir, fixar e buscar no chat.'];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
-function nxApplyUpdate(){toast('Atualizando…');var p=[];
+function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
  if('serviceWorker' in navigator)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));
  if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));
- Promise.all(p).catch(function(){}).then(function(){location.reload()})}
+ p.push(fetch(base,{cache:'reload'}).catch(function(){}));p.push(fetch('version.json',{cache:'reload'}).catch(function(){}));
+ try{localStorage.setItem('nexo.updTry',String(UPD.b))}catch(e){}
+ Promise.all(p).catch(function(){}).then(function(){location.replace(base+'?u='+Date.now())})}
 function nxUpdBanner(v){var b=el('div','updb'),t=el('div','updt');t.appendChild(el('b',null,'Atualização disponível'));
- t.appendChild(el('small',null,(v.notes&&v.notes[0])||'Uma nova versão do Nexo está pronta.'));b.appendChild(t);
+ var tried=false;try{tried=localStorage.getItem('nexo.updTry')===String(v.build)}catch(e){}
+ t.appendChild(el('small',null,tried?'Ainda na versão antiga. Feche o app por completo e abra de novo.':((v.notes&&v.notes[0])||'Uma nova versão do Nexo está pronta.')));b.appendChild(t);
  var a=el('button','updgo','Atualizar');a.type='button';a.onclick=nxApplyUpdate;b.appendChild(a);
  var x=el('button','updx');x.type='button';x.setAttribute('aria-label','Depois');x.appendChild(ic('x',18));x.onclick=function(){b.remove()};b.appendChild(x);document.body.appendChild(b)}
 function nxCheckUpd(){if(UPD.shown||navigator.onLine===false)return;
  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(v){
-  if(!v||!v.build||!(parseFloat(v.build)>parseFloat(NXBUILD)))return;UPD.shown=1;nxUpdBanner(v)}).catch(function(){})}
+  if(!v||!v.build||!(parseFloat(v.build)>parseFloat(NXBUILD)))return;UPD.shown=1;UPD.b=v.build;nxUpdBanner(v)}).catch(function(){})}
 setTimeout(nxCheckUpd,2500);setInterval(nxCheckUpd,300000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)nxCheckUpd()});
 function nxShowNotes(){var seen=null;try{seen=localStorage.getItem('nexo.seenBuild')}catch(e){}if(seen===NXBUILD)return;
@@ -3061,7 +3067,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var r=row(av(n),md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','🔮 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='34';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='38';CLOUD.sync={prof:'?',wal:'?'};
 /* ===== chamada de áudio 1 a 1 (WebRTC; o Firestore só combina a conexão) ===== */
 (function(){
  var C=null,seen={};
@@ -3089,16 +3095,28 @@ var NXBUILD='34';CLOUD.sync={prof:'?',wal:'?'};
    var t=tiles.children[k];if(t)t.classList.toggle('talk',Math.sqrt(sum/d.length)>4&&!(k==='1'&&C&&C.muted))})},150)}
  function silence(){unring();clearInterval(vT);vT=0;lv={}}
  function view(on){vd.style.display=on?'block':'none';if(on)vd.play().catch(function(){})}
- function stopShare(c){if(!c.scr)return;c.scr.getTracks().forEach(function(t){t.onended=null;t.stop()});c.scr=null;if(c.vs)c.vs.replaceTrack(null).catch(function(){});sh.classList.remove('off');
+ var nat=window.NexoScreen;
+ window.nxScr={offer:function(sdp){var c=C;if(!c||!c.nat)return nat.stop();c.sxDone=0;c.N.callSet(c.id,{so:sdp,sby:c.mine,sx:null}).catch(function(){stopShare(c)})},
+  stopped:function(){if(C&&C.nat)stopShare(C)}};
+ function scr(c,d){if(c.nat&&d.sx&&d.sby===c.mine&&!c.sxDone){c.sxDone=1;nat.answer(d.sx)}
+  var so=d.so&&d.sby!==c.mine?d.so:null;
+  if(so!==(c.so||null)){c.so=so;if(c.pv){c.pv.close();c.pv=null;vd.srcObject=null;view(false)}
+   if(so){var p=c.pv=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+    p.ontrack=function(e){vd.srcObject=new MediaStream([e.track]);view(true)};
+    p.setRemoteDescription({type:'offer',sdp:so}).then(function(){return p.createAnswer()}).then(function(a){return p.setLocalDescription(a)}).then(function(){
+     return new Promise(function(ok){if(p.iceGatheringState==='complete')return ok();p.onicegatheringstatechange=function(){if(p.iceGatheringState==='complete')ok()};setTimeout(ok,3000)})
+    }).then(function(){if(C===c&&c.pv===p)return c.N.callSet(c.id,{sx:p.localDescription.sdp})}).catch(function(){toast('Não deu para abrir a tela')})}}
+  if(c.pv)view(true)}
+ function stopShare(c){if(c.nat){c.nat=false;nat.stop();sh.classList.remove('off');if(c.id)c.N.callSet(c.id,{so:null,sx:null,sby:null}).catch(function(){});return}if(!c.scr)return;c.scr.getTracks().forEach(function(t){t.onended=null;t.stop()});c.scr=null;if(c.vs)c.vs.replaceTrack(null).catch(function(){});sh.classList.remove('off');
   if(c.id)c.N.callSet(c.id,c.mine==='ca'?{sa:false}:{sb:false}).catch(function(){})}
- sh.onclick=function(){var c=C;if(!c||!c.vs)return;if(c.scr)return stopShare(c);
+ sh.onclick=function(){var c=C;if(nat){if(!c||!c.id)return;if(c.nat)return stopShare(c);if(c.so)return toast('A outra pessoa já está transmitindo');c.nat=true;sh.classList.add('off');nat.start();return}if(!c||!c.vs)return;if(c.scr)return stopShare(c);
   navigator.mediaDevices.getDisplayMedia({video:true}).then(function(m){var t=m.getVideoTracks()[0];if(C!==c){t.stop();return}
    c.scr=m;t.onended=function(){stopShare(c)};return c.vs.replaceTrack(t).then(function(){sh.classList.add('off');return c.N.callSet(c.id,c.mine==='ca'?{sa:true}:{sb:true})})
   }).catch(function(e){if(e&&e.name!=='NotAllowedError'){stopShare(c);toast('Não deu para compartilhar a tela')}})};document.body.appendChild(ov);
  function show(o,txt,inc){nm.textContent='@'+o;st.textContent=txt;tiles.innerHTML='';tile(o);tile(meU);
   yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display='none';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mu.textContent='🎙️';mb.classList.remove('on');ov.classList.add('on')}
  function end(msg,keep){var c=C;if(!c)return;C=null;clearTimeout(c.to);clearInterval(c.tick);if(c.un)c.un();if(c.pc)c.pc.close();
-  if(c.ms)c.ms.getTracks().forEach(function(t){t.stop()});if(c.au)c.au.srcObject=null;silence();mb.classList.remove('on');if(c.scr)c.scr.getTracks().forEach(function(t){t.stop()});vd.srcObject=null;view(false);ov.classList.remove('on');
+  if(c.ms)c.ms.getTracks().forEach(function(t){t.stop()});if(c.au)c.au.srcObject=null;silence();mb.classList.remove('on');if(c.nat){c.nat=false;nat.stop()}if(c.pv)c.pv.close();if(c.scr)c.scr.getTracks().forEach(function(t){t.stop()});vd.srcObject=null;view(false);ov.classList.remove('on');
   if(c.id&&!keep)c.N.callDel(c.id).catch(function(){});if(msg)toast(msg)}
  function fail(c,e){if(C!==c)return;if(window.NXERR&&e&&e.code)NXERR(e);end(e&&e.name==='NotAllowedError'?'Permita o microfone para ligar':'Não deu para completar a chamada')}
  function peer(c,field){return navigator.mediaDevices.getUserMedia({audio:true}).then(function(ms){
@@ -3110,7 +3128,7 @@ var NXBUILD='34';CLOUD.sync={prof:'?',wal:'?'};
   c.send=function(x){c.N.callIce(c.id,field,x).catch(function(){})};
   pc.onicecandidate=function(e){if(!e.candidate)return;var x=JSON.stringify(e.candidate);if(c.id)c.send(x);else c.q.push(x)};
   pc.onconnectionstatechange=function(){if(C!==c)return;
-   if(pc.connectionState==='connected'&&!c.tick){unring();clearTimeout(c.to);if(canShare&&c.vs)sh.style.display='';var t0=Date.now();c.tick=setInterval(function(){var n=Math.floor((Date.now()-t0)/1000);st.textContent='Em chamada · '+Math.floor(n/60)+':'+('0'+n%60).slice(-2)},1000)}
+   if(pc.connectionState==='connected'&&!c.tick){unring();clearTimeout(c.to);if(nat||(canShare&&c.vs))sh.style.display='';var t0=Date.now();c.tick=setInterval(function(){var n=Math.floor((Date.now()-t0)/1000);st.textContent='Em chamada · '+Math.floor(n/60)+':'+('0'+n%60).slice(-2)},1000)}
    if(pc.connectionState==='failed')end('A conexão caiu ou a rede bloqueou a chamada')};
   return pc})}
  function ice(c,list){if(!c.pc||!c.pc.remoteDescription)return;(list||[]).slice(c.n||0).forEach(function(x){c.pc.addIceCandidate(JSON.parse(x)).catch(function(){})});c.n=(list||[]).length}
@@ -3120,11 +3138,11 @@ var NXBUILD='34';CLOUD.sync={prof:'?',wal:'?'};
    if(C!==c){c.N.callDel(id).catch(function(){});return}
    c.id=id;c.q.forEach(c.send);c.to=setTimeout(function(){end('Sem resposta')},45000);
    c.un=c.N.callWatch(id,function(d){if(C!==c)return;if(!d)return end('Chamada encerrada',1);if(d.busy&&!d.answer)return end('@'+c.o+' está em outra chamada');
-    if(d.answer&&!c.got){c.got=1;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo')},30000);st.textContent='Conectando…';c.pc.setRemoteDescription(d.answer).then(function(){ice(c,d.cb)}).catch(function(e){fail(c,e)})}else ice(c,d.cb);view(!!d.sb)})
+    if(d.answer&&!c.got){c.got=1;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo')},30000);st.textContent='Conectando…';c.pc.setRemoteDescription(d.answer).then(function(){ice(c,d.cb)}).catch(function(e){fail(c,e)})}else ice(c,d.cb);view(!!d.sb);scr(c,d)})
   }).catch(function(e){fail(c,e)})}
  function incoming(N,d){var c=C={o:d.from,id:d.id,N:N,d:d,inc:1};show(d.from,'Chamada de áudio recebida',1);ring(true);
   if(navigator.vibrate)navigator.vibrate([400,200,400]);c.to=setTimeout(function(){end('Chamada perdida de @'+d.from,true)},45000);
-  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada encerrada',1);if(x.answer&&c.inc)return end('Atendida em outro aparelho',true);c.d=x;ice(c,x.ca);view(!!x.sa)})}
+  c.un=N.callWatch(d.id,function(x){if(C!==c)return;if(!x)return end('Chamada encerrada',1);if(x.answer&&c.inc)return end('Atendida em outro aparelho',true);c.d=x;ice(c,x.ca);view(!!x.sa);scr(c,x)})}
  yes.onclick=function(){var c=C;if(!c||!c.inc)return;c.inc=0;unring();clearTimeout(c.to);c.to=setTimeout(function(){end('Não conectou. Tente ligar de novo')},30000);show(c.o,'Conectando…');
   peer(c,'cb').then(function(pc){return pc.setRemoteDescription(c.d.offer).then(function(){ice(c,c.d.ca);var v=pc.getTransceivers().filter(function(t){return t.receiver.track.kind==='video'})[0];if(v){v.direction='sendrecv';c.vs=v.sender}return pc.createAnswer()}).then(function(a){
    return pc.setLocalDescription(a).then(function(){return c.N.callSet(c.id,{answer:{type:a.type,sdp:a.sdp}})}).then(function(){c.q.forEach(c.send)})})}).catch(function(e){fail(c,e)})};
