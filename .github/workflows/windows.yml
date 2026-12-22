@@ -1,0 +1,96 @@
+name: Gerar EXE
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/windows.yml']
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Criar o projeto
+        run: |
+          cat > package.json <<'EOF'
+          {
+            "name": "nexo",
+            "productName": "Nexo",
+            "version": "1.0.0",
+            "description": "Nexo para PC",
+            "author": "Nexo",
+            "main": "main.js",
+            "devDependencies": {
+              "electron": "33.2.1",
+              "electron-builder": "25.1.8"
+            },
+            "build": {
+              "appId": "dev.nexo.app",
+              "files": [
+                "main.js"
+              ],
+              "win": {
+                "target": "nsis"
+              },
+              "nsis": {
+                "artifactName": "Nexo-Setup.exe"
+              }
+            }
+          }
+          EOF
+          cat > main.js <<'EOF'
+          const { app, BrowserWindow, session, desktopCapturer, dialog, shell, Menu } = require('electron');
+          const HOST = 'nexus-site9887.github.io';
+          const ours = u => { try { return new URL(u).host === HOST; } catch (e) { return false; } };
+          let win;
+          if (!app.requestSingleInstanceLock()) app.quit();
+          app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+          app.setAppUserModelId('dev.nexo.app');
+          app.whenReady().then(() => {
+            Menu.setApplicationMenu(null);
+            const s = session.defaultSession;
+            const allowed = ['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'display-capture'];
+            s.setPermissionRequestHandler((wc, perm, cb) => cb(ours(wc.getURL()) && allowed.includes(perm)));
+            s.setDisplayMediaRequestHandler(async (req, cb) => {
+              const deny = () => { try { cb({}); } catch (e) {} };
+              try {
+                if (!ours(req.securityOrigin)) return deny();
+                const list = (await desktopCapturer.getSources({ types: ['screen', 'window'] })).slice(0, 8);
+                const r = await dialog.showMessageBox(win, {
+                  type: 'question', title: 'Transmitir tela', message: 'O que você quer transmitir?',
+                  buttons: list.map(x => x.name).concat('Cancelar'), cancelId: list.length, noLink: true
+                });
+                if (r.response >= list.length) return deny();
+                cb({ video: list[r.response] });
+              } catch (e) { deny(); }
+            });
+            win = new BrowserWindow({ width: 1100, height: 750, minWidth: 380, minHeight: 600, backgroundColor: '#111214', title: 'Nexo' });
+            win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+            win.webContents.on('will-navigate', (e, url) => { if (!ours(url)) { e.preventDefault(); if (/^https:/.test(url)) shell.openExternal(url); } });
+            const load = () => win.loadURL('https://' + HOST + '/nexus/');
+            win.webContents.on('did-fail-load', async (e, code, desc, url, isMain) => {
+              if (!isMain || code === -3) return;
+              const r = await dialog.showMessageBox(win, { message: 'Sem conexão com o Nexo.', buttons: ['Tentar de novo', 'Sair'], noLink: true });
+              r.response === 0 ? load() : app.quit();
+            });
+            load();
+          });
+          app.on('window-all-closed', () => app.quit());
+          EOF
+      - name: Compilar
+        run: |
+          npm install
+          npx electron-builder --win --publish never
+      - name: Publicar o instalador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # --latest=false: nao pode tomar o lugar da versao do APK
+          gh release view pc --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create pc --repo "$GITHUB_REPOSITORY" --title "Nexo para PC" --notes "Instalador para Windows" --latest=false
+          gh release upload pc dist/Nexo-Setup.exe --repo "$GITHUB_REPOSITORY" --clobber
