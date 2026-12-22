@@ -1,10 +1,23 @@
 name: Gerar APK
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 */3 * *'   # só mantém a chave de assinatura guardada
   push:
     paths: ['.github/workflows/apk.yml']
+permissions:
+  contents: write
 jobs:
+  guardar-chave:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nexo-chave
   apk:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-java@v4
@@ -37,15 +50,17 @@ jobs:
               applicationId 'dev.nexo.app'
               minSdk 26
               targetSdk 34
-              versionCode 4
-              versionName '1.3'
+              versionCode __VC__
+              versionName '1.__VC__'
             }
           }
           dependencies { implementation 'io.getstream:stream-webrtc-android:1.3.10' }
           EOF
+          sed -i "s/__VC__/$((GITHUB_RUN_NUMBER+100))/g" app/build.gradle
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
             <uses-permission android:name="android.permission.RECORD_AUDIO"/>
             <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
             <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -185,6 +200,88 @@ jobs:
             void stop() { close(); a.stopService(new Intent(a, ScreenService.class)); }
           }
           EOF
+          cat > app/src/main/java/dev/nexo/app/Updater.java <<'EOF'
+          package dev.nexo.app;
+          import android.app.PendingIntent;
+          import android.content.Intent;
+          import android.content.pm.PackageInstaller;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.Settings;
+          import android.webkit.JavascriptInterface;
+          import java.io.*;
+          import java.net.*;
+
+          /* botão Atualizar: baixa o APK do seu GitHub e entrega ao instalador do Android */
+          class Updater {
+            static final String URL_APK = "https://github.com/nexus-site9887/nexus/releases/latest/download/nexo.apk";
+            static final String STATUS = "dev.nexo.app.INSTALL";
+            final MainActivity a; volatile boolean busy;
+            Updater(MainActivity a) { this.a = a; }
+
+            void tell(String s, int p) {
+              a.runOnUiThread(() -> a.web.evaluateJavascript("window.nxUpd&&window.nxUpd('" + s + "'," + p + ")", null));
+            }
+
+            @JavascriptInterface public int version() {
+              try { return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionCode; }
+              catch (Exception e) { return 0; }
+            }
+
+            @JavascriptInterface public void install() {
+              if (!a.getPackageManager().canRequestPackageInstalls()) {
+                tell("perm", 0);
+                a.runOnUiThread(() -> a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                  Uri.parse("package:" + a.getPackageName()))));
+                return;
+              }
+              if (busy) return;
+              busy = true;
+              new Thread(this::download).start();
+            }
+
+            void download() {
+              PackageInstaller pi = a.getPackageManager().getPackageInstaller();
+              int id = -1;
+              try {
+                HttpURLConnection c = (HttpURLConnection) new URL(URL_APK).openConnection();
+                c.setConnectTimeout(15000); c.setReadTimeout(30000);
+                if (c.getResponseCode() != 200) throw new IOException("http");
+                long total = c.getContentLength(), done = 0;
+                PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                sp.setAppPackageName(a.getPackageName());
+                id = pi.createSession(sp);
+                try (PackageInstaller.Session s = pi.openSession(id)) {
+                  try (InputStream in = c.getInputStream(); OutputStream out = s.openWrite("nexo", 0, -1)) {
+                    byte[] b = new byte[65536]; int n, last = -1;
+                    while ((n = in.read(b)) > 0) {
+                      out.write(b, 0, n); done += n;
+                      int p = total > 0 ? (int) (done * 100 / total) : 0;
+                      if (p != last) { last = p; tell("down", p); }
+                    }
+                    s.fsync(out);
+                  }
+                  Intent i = new Intent(a, MainActivity.class).setAction(STATUS).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  int f = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                  s.commit(PendingIntent.getActivity(a, 9, i, f).getIntentSender());
+                }
+              } catch (Exception e) {
+                if (id >= 0) try { pi.abandonSession(id); } catch (Exception x) {}
+                tell("erro", 0);
+              }
+              busy = false;
+            }
+
+            void status(Intent i) {
+              int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
+              if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (ask != null) a.startActivity(ask);
+                tell("confirm", 100);
+              } else if (st != PackageInstaller.STATUS_SUCCESS) tell("erro", 0);
+            }
+          }
+          EOF
           cat > app/src/main/java/dev/nexo/app/MainActivity.java <<'EOF'
           package dev.nexo.app;
 
@@ -208,6 +305,7 @@ jobs:
             WebView web;
             ValueCallback<Uri[]> files;
             Screen screen;
+            Updater updater;
 
             void js(String call) { runOnUiThread(() -> web.evaluateJavascript("window.nxScr&&window.nxScr." + call, null)); }
 
@@ -270,6 +368,8 @@ jobs:
               web.addJavascriptInterface(new Bridge(), "NexoScreen");
               web.addJavascriptInterface(new Notif(), "NexoNotify");
               web.addJavascriptInterface(new Dev(), "NexoDevice");
+            updater = new Updater(this);
+            web.addJavascriptInterface(updater, "NexoUpdate");
               SharedPreferences sp = getSharedPreferences("nx", 0);
               if (sp.getInt("v", 0) != 4) { web.clearCache(true); sp.edit().putInt("v", 4).apply(); }
               WebSettings s = web.getSettings();
@@ -305,7 +405,12 @@ jobs:
               web.loadUrl("https://" + HOST + "/nexus/");
             }
 
-            @Override protected void onActivityResult(int req, int res, Intent data) {
+            @Override protected void onNewIntent(Intent i) {
+            super.onNewIntent(i);
+            if (Updater.STATUS.equals(i.getAction())) updater.status(i);
+          }
+
+          @Override protected void onActivityResult(int req, int res, Intent data) {
               if (req == 3) {
                 if (res != RESULT_OK || data == null) { js("stopped()"); return; }
                 ScreenService.ready = () -> screen.begin(data);
@@ -328,3 +433,11 @@ jobs:
         with:
           name: nexo-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar para o botão Atualizar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$((GITHUB_RUN_NUMBER+100))
+          cp app/build/outputs/apk/debug/app-debug.apk nexo.apk
+          gh release create apk-$N nexo.apk --repo "$GITHUB_REPOSITORY" --title "Nexo 1.$N" --notes "Atualização do aplicativo" --latest \
+            || gh release upload apk-$N nexo.apk --repo "$GITHUB_REPOSITORY" --clobber
