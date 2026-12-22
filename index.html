@@ -143,8 +143,8 @@ input::placeholder{color:var(--mu)}
 .srv .sb{position:absolute;right:-6px;bottom:-5px;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:10px;min-width:18px;padding:0 4px;line-height:15px;text-align:center;border:3px solid var(--bg);box-sizing:content-box}
 .srv .si{position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;background:var(--pan);border:2px solid var(--bg);display:grid;place-items:center;font-size:10px}
 .av i.off{background:#80848e}
-/* presença: azul = online · preto = offline · lua = ausente (fora do app) · vermelho = não perturbe / celular no silencioso */
-i.ps.ps-on{background:#3b82f6}
+/* presença: verde = online · preto = offline · lua = ausente (fora do app) · vermelho = não perturbe / celular no silencioso */
+i.ps.ps-on{background:#23a55a}
 i.ps.ps-off{background:#0d0e10;box-shadow:inset 0 0 0 2px #6d707a}
 i.ps.ps-dnd{background:linear-gradient(#fff,#fff) center/58% 18% no-repeat,#f23f43}
 i.ps.ps-idle{border-width:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f0b232' d='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6))}
@@ -1654,7 +1654,7 @@ function openSettings(){scr('cfg','Configurações',function(b){
 });$('cfg').querySelector('.hr').style.display='none'}
 
 /* ---------- perfil: foto, banner, tema, moldura, nome, status ---------- */
-var ST={on:['Online','#3b82f6'],idle:['Ausente','#f0b232'],dnd:['Não perturbe','#f23f43'],inv:['Invisível','#4a4d55']};
+var ST={on:['Online','#23a55a'],idle:['Ausente','#f0b232'],dnd:['Não perturbe','#f23f43'],inv:['Invisível','#4a4d55']};
 var PM=2629800000;
 /* Insígnia Big: edição limitada. Para mudar o preço ou o prazo, edite as duas linhas abaixo. */
 var BIG_COST=3000;                      /* preço em orbs */
@@ -2903,13 +2903,14 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+ 'Corrigido: a bolinha de quem está online voltou a ser verde (estava azul).',
  'Novo: botão Atualizar no aplicativo Android, que baixa e instala a versão nova.',
  "Corrigido: o código de dono agora vale de verdade (a conta é registrada como dono no Firebase). Também dá para ativar em Configurações → Conta → Código de dono.",
  "Novo: trocar a senha da conta em Configurações → Conta → Trocar senha (se tiver autenticador, pede o código antes).",
  'Corrigido: os avisos agora aparecem também durante a chamada (antes ficavam escondidos atrás da tela de chamada).',
  'Corrigido: ao ligar, o aviso falso de “Chamada encerrada” não aparece mais; agora ele diz o motivo real.',
  'Corrigido: o botão de transmitir tela aparece em todas as chamadas e explica quando o aparelho não permite.',
- 'Novo: bolinha de presença ao vivo — azul online, preto offline, lua ausente (fora do app) e vermelho não perturbe (ou celular no silencioso).',
+ 'Novo: bolinha de presença ao vivo — verde online, preto offline, lua ausente (fora do app) e vermelho não perturbe (ou celular no silencioso).',
  'Novo: notificações do sistema (chamadas, mensagens e pedidos de amizade), confirmação antes de transmitir a tela e aviso do motivo quando a chamada é encerrada.',
  'Chamada com visual novo estilo Discord: ícones profissionais, botão de transmitir tela (aplicativo e PC) e botão vermelho de desligar maior.',
  'Transmitir a tela: o botão (🖥️) aparece no aplicativo Android e no site pelo PC. No site pelo celular só dá para assistir a tela de quem transmite.',
@@ -3194,7 +3195,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var r=row(av(n),md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','🔮 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='43';CLOUD.sync={prof:'?',wal:'?'};
+var NXBUILD='44';CLOUD.sync={prof:'?',wal:'?'};
 /* ===== notificações do sistema (site e aplicativo) ===== */
 function nxNotifState(){if(window.NexoNotify){try{return NexoNotify.can()?'granted':'default'}catch(e){return 'default'}}if(!('Notification' in window))return 'unsupported';return Notification.permission}
 function nxNotifAsk(cb){if(window.NexoNotify){try{NexoNotify.request()}catch(e){}setTimeout(function(){if(cb)cb()},1500);return}if(!('Notification' in window))return cb&&cb();
