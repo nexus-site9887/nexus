@@ -174,7 +174,7 @@ jobs:
             final MainActivity a;
             final Handler main = new Handler(Looper.getMainLooper());
             EglBase egl; PeerConnectionFactory factory; PeerConnection pc; ScreenCapturerAndroid cap;
-            SurfaceTextureHelper helper; VideoSource source; VideoTrack track; boolean sent;
+            SurfaceTextureHelper helper; VideoSource source; VideoTrack track; boolean sent, hd;
             Screen(MainActivity a) { this.a = a; }
             static class Sdp implements SdpObserver {
               public void onCreateSuccess(SessionDescription d) {}
@@ -185,7 +185,7 @@ jobs:
             int[] size() {
               DisplayMetrics m = new DisplayMetrics();
               a.getWindowManager().getDefaultDisplay().getRealMetrics(m);
-              float k = Math.min(1f, 1280f / Math.max(m.widthPixels, m.heightPixels));
+              float k = Math.min(1f, (hd ? 1920f : 1280f) / Math.max(m.widthPixels, m.heightPixels));
               return new int[]{((int) (m.widthPixels * k)) & ~1, ((int) (m.heightPixels * k)) & ~1};
             }
             void begin(Intent data) {
@@ -221,12 +221,16 @@ jobs:
                   @Override public void onStop() { main.post(() -> { if (pc != null) { stop(); a.js("stopped()"); } }); }
                 });
                 helper = SurfaceTextureHelper.create("screen", egl.getEglBaseContext());
-                source = factory.createVideoSource(true);
+                source = factory.createVideoSource(false);
                 cap.initialize(helper, a.getApplicationContext(), source.getCapturerObserver());
                 int[] s = size();
-                cap.startCapture(s[0], s[1], 15);
+                cap.startCapture(s[0], s[1], hd ? 60 : 30);
                 track = factory.createVideoTrack("screen", source);
-                pc.addTrack(track, Collections.singletonList("s"));
+                RtpSender sender = pc.addTrack(track, Collections.singletonList("s"));
+                RtpParameters rp = sender.getParameters();
+                rp.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE;
+                for (RtpParameters.Encoding e : rp.encodings) { e.maxBitrateBps = hd ? 8000000 : 3000000; e.maxFramerate = hd ? 60 : 30; }
+                sender.setParameters(rp);
                 final PeerConnection p = pc;
                 p.createOffer(new Sdp() {
                   @Override public void onCreateSuccess(SessionDescription d) {
@@ -245,7 +249,7 @@ jobs:
               if (pc != null) pc.setRemoteDescription(new Sdp(), new SessionDescription(SessionDescription.Type.ANSWER, sdp));
             }
             void resize() {
-              if (cap != null) { int[] s = size(); cap.changeCaptureFormat(s[0], s[1], 15); }
+              if (cap != null) { int[] s = size(); cap.changeCaptureFormat(s[0], s[1], hd ? 60 : 30); }
             }
             void close() {
               PeerConnection p = pc; pc = null; sent = false;
@@ -379,6 +383,7 @@ jobs:
               @JavascriptInterface public void start() {
                 runOnUiThread(() -> startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(), 3));
               }
+              @JavascriptInterface public void setHD(boolean v) { runOnUiThread(() -> screen.hd = v); }
               @JavascriptInterface public void answer(String sdp) { runOnUiThread(() -> screen.answer(sdp)); }
               @JavascriptInterface public void stop() { runOnUiThread(() -> screen.stop()); }
             }
@@ -395,6 +400,26 @@ jobs:
               }
               @JavascriptInterface public void stop() {
                 runOnUiThread(() -> { try { stopService(new Intent(MainActivity.this, CallService.class)); } catch (Exception e) {} });
+              }
+            }
+
+            /* salva na pasta Downloads os arquivos recebidos no chat */
+            class FileSave {
+              @JavascriptInterface public boolean save(String name, String mime, String b64) {
+                try {
+                  byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                  String n = name.replaceAll("[/\\\\]", "_");
+                  if (Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, n);
+                    v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime.isEmpty() ? "application/octet-stream" : mime);
+                    Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { o.write(data); }
+                  } else {
+                    try (java.io.OutputStream o = new java.io.FileOutputStream(new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), n))) { o.write(data); }
+                  }
+                  return true;
+                } catch (Exception e) { return false; }
               }
             }
 
@@ -450,6 +475,7 @@ jobs:
               web.addJavascriptInterface(new Notif(), "NexoNotify");
               web.addJavascriptInterface(new Call(), "NexoCall");
               web.addJavascriptInterface(new Dev(), "NexoDevice");
+              web.addJavascriptInterface(new FileSave(), "NexoFile");
             updater = new Updater(this);
             web.addJavascriptInterface(updater, "NexoUpdate");
               SharedPreferences sp = getSharedPreferences("nx", 0);
