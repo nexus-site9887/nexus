@@ -666,7 +666,7 @@ window.NX={
   kick:(sid,u,ban)=>updateDoc(doc(db,'servers',sid),ban?{members:arrayRemove(u),banned:arrayUnion(u)}:{members:arrayRemove(u)}),
   watchSrvs:(cb)=>onSnapshot(query(collection(db,'servers'),where('members','array-contains',me)),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),NXE),
   sendS:(sid,cid,text,rp,ex)=>addDoc(collection(db,'servers',sid,'m_'+cid),Object.assign({from:me,text:text,at:serverTimestamp()},rp?{rp:rp}:{},ex||{})),
-  watchS:(sid,cid,cb)=>onSnapshot(query(collection(db,'servers',sid,'m_'+cid),orderBy('at'),limit(300)),s=>cb(s.docs.map(d=>{const x=d.data();return {id:d.id,from:x.from,text:x.text,rp:x.rp||null,ed:!!x.edited,pn:!!x.pn,rx:x.rx||{},pl:x.poll||null,au:x.audio||'',fw:!!x.fw,pv:x.pv||{},at:(x.at&&x.at.toMillis)?x.at.toMillis():Date.now()}})),e=>{NXE(e);cb(null,e)}),
+  watchS:(sid,cid,cb)=>onSnapshot(query(collection(db,'servers',sid,'m_'+cid),orderBy('at'),limit(300)),s=>cb(s.docs.map(d=>{const x=d.data();return {id:d.id,from:x.from,text:x.text,rp:x.rp||null,ed:!!x.edited,pn:!!x.pn,rx:x.rx||{},pl:x.poll||null,au:x.audio||'',fl:x.file||null,fw:!!x.fw,pv:x.pv||{},at:(x.at&&x.at.toMillis)?x.at.toMillis():Date.now()}})),e=>{NXE(e);cb(null,e)}),
   editS:(sid,cid,id,t)=>updateDoc(doc(db,'servers',sid,'m_'+cid,id),{text:t,edited:true}),
   delS:(sid,cid,id)=>deleteDoc(doc(db,'servers',sid,'m_'+cid,id)),
   reactS:(sid,cid,id,k,on)=>updateDoc(doc(db,'servers',sid,'m_'+cid,id),{['rx.'+k]:on?arrayUnion(me):arrayRemove(me)}),
@@ -687,7 +687,7 @@ window.NX={
   },
   watchMsgs(o,cb){
     return onSnapshot(query(collection(db,'chats',cid(me,o),'msgs'),orderBy('at'),limit(300)),
-      s=>cb(s.docs.map(d=>{const x=d.data();return {id:d.id,from:x.from,text:x.text,rp:x.rp||null,ed:!!x.edited,pn:!!x.pn,rx:x.rx||{},pl:x.poll||null,au:x.audio||'',fw:!!x.fw,pv:x.pv||{},at:(x.at&&x.at.toMillis)?x.at.toMillis():Date.now()}})),
+      s=>cb(s.docs.map(d=>{const x=d.data();return {id:d.id,from:x.from,text:x.text,rp:x.rp||null,ed:!!x.edited,pn:!!x.pn,rx:x.rx||{},pl:x.poll||null,au:x.audio||'',fl:x.file||null,fw:!!x.fw,pv:x.pv||{},at:(x.at&&x.at.toMillis)?x.at.toMillis():Date.now()}})),
       e=>{NXE(e);cb(null,e)});
   }
 };
@@ -2057,6 +2057,9 @@ function mLabel(n){return n<12?n+(n===1?' mês':' meses'):(n/12)+(n===12?' ano':
 /* tira o que é exclusivo do Plus: banner com imagem, GIF e itens da Loja que não foram comprados com orbs */
 function plusStrip(o){var own=o.own||[];o.bimg='';if(/^data:image\/gif/.test(o.photo||''))o.photo='';
   [['ring','none'],['ns','plain'],['nf','sans']].forEach(function(k){var id=k[0]+':'+o[k[0]];if(PRICE[id]&&own.indexOf(id)<0)o[k[0]]=k[1]})}
+function nxPlusOn(){return !!(prof&&prof.plus&&prof.plusEnd>Date.now())}
+function nxMax(){return nxPlusOn()?4000:2000}
+function nxLong(){toast(nxPlusOn()?'Mensagem longa demais (máximo 4.000 caracteres)':'Passou de 2.000 caracteres. Com o Nexo Plus o limite é 4.000.')}
 function plusCheck(){if(!prof||!prof.plus)return false;if(prof.plusEnd>Date.now())return false;
   prof.plus=0;prof.plusEnd=0;prof.plusAdd=0;plusStrip(prof);saveProf();toast('Seu Nexo Plus expirou · as insígnias de assinante foram zeradas');return true}
 /* mês de assinatura em que você está (1 = acabou de assinar = Bronze). Só avança com o tempo real. */
@@ -2647,13 +2650,13 @@ function nxOpen(o){
   CLOUD.mw=N.watchMsgs(o,function(list,err){
    if(err||!list)return;
    var k='dm:'+o,d=nxEnsureDM(o),antes=(M[k]||[]).length;
-   M[k]=list.map(function(x){return {id:x.id,rp:x.rp,ed:x.ed,pn:x.pn,rx:x.rx,pl:x.pl,au:x.au,fw:x.fw,pv:x.pv,w:x.from===meU?me:d.n,u:x.from,t:x.text,h:nxHM(x.at),me:x.from===meU?1:0}});
+   M[k]=list.map(function(x){return {id:x.id,rp:x.rp,ed:x.ed,pn:x.pn,rx:x.rx,pl:x.pl,au:x.au,fl:x.fl,fw:x.fw,pv:x.pv,w:x.from===meU?me:d.n,u:x.from,t:x.text,h:nxHM(x.at),me:x.from===meU?1:0}});
    if(key===k){renderMsgs();var ult=list[list.length-1];if(list.length>antes&&antes>0&&ult&&ult.from!==meU&&PF.nsnd)ping()}
    N.read(o)})})}).catch(function(e){toast(nxErr(e))})}
 document.addEventListener('submit',function(e){
  if(e.target.id!=='cform'||!CLOUD.on||!key||key.indexOf('dm:')!==0)return;
  e.preventDefault();e.stopImmediatePropagation();
- var t=$('cin').value.trim().slice(0,2000);if(!t)return;
+ var t=$('cin').value.trim();if(!t)return;if(t.length>nxMax())return nxLong();
  if(modActive(modRec(meU),'mute')){var mu=modRec(meU).mute;return toast('Você está silenciado até '+modLeft(mu.until)+(mu.reason?' · '+mu.reason:''))}
  var o=key.slice(3),rp0=RPL;$('cin').value='';rpSet(null);
  nxC().then(function(N){return N.send(o,t,rp0)}).then(function(){bump()}).catch(function(err){$('cin').value=t;toast(nxErr(err))})},true);
@@ -2731,9 +2734,9 @@ function mMenu(m){if(Date.now()-LASTMENU<700)return;LASTMENU=Date.now();
   sh.appendChild(row(ic('chat',22),'Responder','',function(){closeSheet();rpSet({id:m.id,w:m.w,t:String(m.t).slice(0,80)})}));
   sh.appendChild(row(ic('clip',22),'Copiar texto','',function(){closeSheet();copyTxt(m.t,'Texto copiado')}));
   sh.appendChild(row(ic('pin',22),m.pn?'Desafixar mensagem':'Fixar mensagem','',function(){closeSheet();mPin(m)}));
-  if(cloudAny()&&!m.pl&&!m.au)sh.appendChild(row(ic('link',22),'Encaminhar','',function(){closeSheet();openFwd(m)}));
+  if(cloudAny()&&!m.pl&&!m.au&&!m.fl)sh.appendChild(row(ic('link',22),'Encaminhar','',function(){closeSheet();openFwd(m)}));
   if(!m.me&&m.u&&CLOUD.on)sh.appendChild(row(ic('shield',22),'Denunciar mensagem','',function(){closeSheet();openReport({kind:'msg',target:m.u,text:String(m.t).slice(0,200),where:key})}));
-  if(m.me&&!m.pl&&!m.au)sh.appendChild(row(ic('pen',22),'Editar mensagem','',function(){closeSheet();mEdit(m)}));
+  if(m.me&&!m.pl&&!m.au&&!m.fl)sh.appendChild(row(ic('pen',22),'Editar mensagem','',function(){closeSheet();mEdit(m)}));
   if(m.me||(key.indexOf('sv:')===0&&canManage(S[cur])))sh.appendChild(row(ic('x',22),'Apagar mensagem','',function(){closeSheet();mDel(m)}))})}
 function openPins(){var l=(M[key]||[]).filter(function(m){return m.pn});
  sheet('Mensagens fixadas',function(sh){if(!l.length)return sh.appendChild(el('p','mu2','Nenhuma mensagem fixada neste chat. Segure uma mensagem e toque em Fixar.'));
@@ -2754,6 +2757,7 @@ renderMsgs=function(){
   if(m.fw)b.appendChild(el('div','fwd','↪ Encaminhada'));
   if(m.pl&&pollOk(m.pl))b.appendChild(pollEl(m));
   else if(m.au&&audOk(m.au))b.appendChild(audEl(m));
+  else if(m.fl&&fileOk(m.fl))b.appendChild(fileEl(m));
   else{var tx=msgTx(m.t);if(m.ed)tx.appendChild(el('small','edt',' (editado)'));b.appendChild(tx)}
   if(m.rx){var rw=el('div','rxw');Object.keys(m.rx).forEach(function(k){var u=m.rx[k];if(!u.length)return;var x=el('button','rx'+(u.indexOf(meU)>=0?' me':''),rxEmo(k)+' '+u.length);x.type='button';x.onclick=function(ev){ev.stopPropagation();mReact(m,rxEmo(k))};rw.appendChild(x)});b.appendChild(rw)}
   if(m.r){var x=el('button','rx'+(m.r.me?' me':''),m.r.e+' '+m.r.n);x.onclick=function(){m.r.me=!m.r.me;m.r.n+=m.r.me?1:-1;renderMsgs()};b.appendChild(x)}
@@ -2826,12 +2830,12 @@ function svPatch(s,p,ok){nxC().then(function(N){return N.setSrv(s.sid,p)}).then(
 function svStop(){if(SV.u){SV.u();SV.u=null}SV.k=null}
 function svOpen(k){svStop();var p=k.split(':'),sid=p[1],cid=p[2];SV.k=k;
  nxC().then(function(N){if(SV.k!==k)return;SV.u=N.watchS(sid,cid,function(list){if(!list)return;
-  M[k]=list.map(function(x){var n=x.from===meU?me:((PC[x.from]&&PC[x.from].name)||x.from);return {id:x.id,rp:x.rp,ed:x.ed,pn:x.pn,rx:x.rx,pl:x.pl,au:x.au,fw:x.fw,pv:x.pv,w:n,u:x.from,t:x.text,h:nxHM(x.at),me:x.from===meU?1:0}});
+  M[k]=list.map(function(x){var n=x.from===meU?me:((PC[x.from]&&PC[x.from].name)||x.from);return {id:x.id,rp:x.rp,ed:x.ed,pn:x.pn,rx:x.rx,pl:x.pl,au:x.au,fl:x.fl,fw:x.fw,pv:x.pv,w:n,u:x.from,t:x.text,h:nxHM(x.at),me:x.from===meU?1:0}});
   if(key===k)renderMsgs()})}).catch(function(e){toast(nxErr(e))})}
 var _oc3=openChat;openChat=function(k,t,dm,name){_oc3(k,t,dm,name);if(String(k).indexOf('sv:')===0)svOpen(k);else svStop()};
 var _cc3=closeChat;closeChat=function(){svStop();_cc3()};
 document.addEventListener('submit',function(e){if(e.target.id!=='cform'||!key||key.indexOf('sv:')!==0)return;
- e.preventDefault();e.stopImmediatePropagation();var t=$('cin').value.trim().slice(0,2000);if(!t)return;
+ e.preventDefault();e.stopImmediatePropagation();var t=$('cin').value.trim();if(!t)return;if(t.length>nxMax())return nxLong();
  if(modActive(modRec(meU),'mute')){var mu=modRec(meU).mute;return toast('Você está silenciado até '+modLeft(mu.until))}
  var p=key.split(':'),rp0=RPL;$('cin').value='';rpSet(null);
  nxC().then(function(N){return N.sendS(p[1],p[2],t,rp0)}).then(function(){bump()}).catch(function(err){$('cin').value=t;toast(nxErr(err))})},true);
@@ -2964,6 +2968,11 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
 var NXNOTES=[
+'Nexo Plus: mensagens de até 4.000 caracteres e transmissão em 1080p a 60 quadros.',
+'Sem o Plus, a transmissão vai até 720p a 30 quadros.',
+
+'Envio de fotos nas conversas. Toque em + no chat.',
+'Transmissão de tela mais fluida (no celular, atualize também o aplicativo).',
  'Botão Atualizar do aplicativo agora diz o motivo quando não instala (assinatura diferente, sem espaço, sem internet, cancelado) e oferece baixar o APK.',
  'Chamadas mais estáveis: ligar um para o outro ao mesmo tempo agora conecta, ligar de novo depois de uma queda funciona, o microfone tenta de novo sozinho, a conexão ganhou um retransmissor para redes que bloqueiam, e a transmissão de tela avisa o que deu errado em vez de travar.',
  'Tela de chamada nova, parecida com a do Discord: cabeçalho com minimizar e bate-papo, cartão grande preto com o avatar, cartão para adicionar pessoas e barra de controles flutuante. O aviso de mensagem agora mostra a foto e uma barrinha de tempo.',
@@ -3210,9 +3219,42 @@ async function recStart(){
 function recStop(send){if(!REC)return;REC.send=!!send;try{REC.mr.stop()}catch(e){}}
 var _cc26=closeChat;closeChat=function(){if(REC)recStop(false);_cc26()};
 
+/* fotos: vão dentro da própria mensagem, então o limite é pequeno */
+function fileOk(f){return !!f&&typeof f.d==='string'&&f.d.length<950000&&/^data:[\w.+\/-]*(;[\w.+=-]+)*;base64,[A-Za-z0-9+\/]+=*$/.test(f.d)}
+function fileName(f){return String(f.n||'arquivo').replace(/[\\\/:*?"<>|\x00-\x1f]/g,'_').slice(-100)}
+function fileSize(n){return n<1024?n+' B':Math.round(n/1024)+' KB'}
+function fileSave(f){var n=fileName(f),i=f.d.indexOf(',');
+ if(window.NexoFile){var ok=false;try{ok=NexoFile.save(n,f.d.slice(5,i).split(';')[0],f.d.slice(i+1))}catch(e){}return toast(ok?'Salvo: '+n:'Não consegui salvar o arquivo')}
+ if(/;\s*wv\)/.test(navigator.userAgent))return toast('Atualize o aplicativo para baixar arquivos');
+ var a=document.createElement('a');a.href=f.d;a.download=n;document.body.appendChild(a);a.click();a.remove()}
+function fileEl(m){var f=m.fl,w=el('div');
+ if(/^data:image\/(jpeg|png|webp|gif);/.test(f.d)){var i=document.createElement('img');i.src=f.d;i.alt=fileName(f);i.style.cssText='display:block;max-width:min(280px,100%);max-height:320px;border-radius:12px;cursor:pointer';
+  i.onclick=function(){sheet(fileName(f),function(sh){var g=document.createElement('img');g.src=f.d;g.alt=i.alt;g.style.cssText='display:block;max-width:100%;margin:0 auto 12px';sh.appendChild(g);var b=el('button','pri','Baixar');b.type='button';b.onclick=function(){fileSave(f)};sh.appendChild(b)})};w.appendChild(i)}
+ return w}
+function dataUrl(bl){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result))};r.onerror=no;r.readAsDataURL(bl)})}
+function shrink(file){return new Promise(function(ok,no){var u=URL.createObjectURL(file),i=new Image();
+ i.onerror=function(){URL.revokeObjectURL(u);no()};
+ i.onload=function(){URL.revokeObjectURL(u);var max=1600,q=.85,c=document.createElement('canvas'),d;
+  do{var k=Math.min(1,max/Math.max(i.width,i.height));c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);max*=.8;q=Math.max(.5,q-.08)}while(d.length>900000&&max>200);
+  ok(d)};i.src=u})}
+function filePick(accept){if(nxMuted())return;var k=key,i=document.createElement('input');i.type='file';if(accept)i.accept=accept;
+ i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;
+  var img=/^image\/(jpeg|png|webp)$/.test(f.type);
+  if(!img&&f.type!=='image/gif')return toast('Só dá para enviar fotos');
+  if(!img&&(!f.size||f.size>650000))return toast('GIF grande demais (máximo 650 KB)');
+  toast('Enviando…');
+  (img?shrink(f):dataUrl(f)).then(function(d){
+   if(key!==k)return toast('Envio cancelado: você saiu da conversa');
+   var o={n:img?f.name.replace(/\.\w+$/,'')+'.jpg':f.name,d:d,s:img?Math.round((d.length-d.indexOf(',')-1)*3/4):f.size};
+   if(!fileOk(o))return toast('Não consegui enviar esse arquivo');
+   return nxSendEx((/^data:image\//.test(d)?'📷 Foto':'📎 Arquivo'),{file:o})
+  }).catch(function(){toast('Não consegui enviar esse arquivo')})};
+ i.click()}
+
 /* botão + do chat */
 $('plus').onclick=function(){if(!cloudAny())return toast('Abra uma conversa online para usar isso');
  sheet('Enviar',function(sh){
+  sh.appendChild(row(ic('star',22),'Foto','Escolha uma imagem da galeria',function(){closeSheet();filePick('image/*')}));
   sh.appendChild(row(ic('note',22),'Enquete','Crie uma votação para o chat',function(){closeSheet();openPoll()}));
   sh.appendChild(row(ic('mic',22),'Mensagem de voz','Grave até 45 segundos',function(){closeSheet();recStart()}))})};
 
@@ -3264,7 +3306,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='52';
+var NXBUILD='53';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
@@ -3400,6 +3442,8 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
      return new Promise(function(ok){if(p.iceGatheringState==='complete')return ok();p.onicegatheringstatechange=function(){if(p.iceGatheringState==='complete')ok()};setTimeout(ok,3000)})
     }).then(function(){if(C===c&&c.pv===p)return c.N.callSet(c.id,{sx:p.localDescription.sdp})}).catch(function(){toast('Não deu para abrir a tela')});setTimeout(function(){if(C===c&&c.pv===p&&!vd.srcObject)toast('Não deu para abrir a tela')},20000)}}
   if(c.pv)view(true)}
+ /* transmissão: mantém os quadros por segundo e, se a internet apertar, reduz a nitidez */
+ function fluid(s){try{var p=s.getParameters();p.degradationPreference='maintain-framerate';(p.encodings||[]).forEach(function(e){e.maxBitrate=nxPlusOn()?8000000:3000000;e.maxFramerate=nxPlusOn()?60:30});s.setParameters(p).catch(function(){})}catch(e){}}
  function stopShare(c){clearTimeout(c.sht);c.so_sent=0;if(c.nat){c.nat=false;nat.stop();sh.classList.remove('off');if(c.id)c.N.callSet(c.id,{so:null,sx:null,sby:null}).catch(function(){});return}if(!c.scr)return;c.scr.getTracks().forEach(function(t){t.onended=null;t.stop()});c.scr=null;if(c.vs)c.vs.replaceTrack(null).catch(function(){});sh.classList.remove('off');
   if(c.id)c.N.callSet(c.id,c.mine==='ca'?{sa:false}:{sb:false}).catch(function(){})}
  function askShare(go){if(ov.querySelector('.cdlg'))return;var d=el('div','cdlg'),k=el('div');k.appendChild(el('h3',null,'Compartilhar sua tela?'));
@@ -3409,11 +3453,11 @@ var CIC={"mic": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 1
  function askNoShare(){if(ov.querySelector('.cdlg'))return;var d=el('div','cdlg'),k=el('div');k.appendChild(el('h3',null,'Transmitir a tela'));
   k.appendChild(el('p',null,'No navegador do celular o sistema não permite transmitir a tela. Para transmitir, use o aplicativo Nexo no Android ou abra o site no computador. Aqui você consegue assistir a tela de quem estiver transmitindo.'));
   var r=el('div','cdr'),b=el('button','cdy','Entendi');b.type='button';b.onclick=function(){d.remove()};r.appendChild(b);k.appendChild(r);d.appendChild(k);ov.appendChild(d)}
- sh.onclick=function(){var c=C;if(!c)return;if(!nat&&!isApp&&!canShare)return askNoShare();if(nat){if(!c.id)return toast('Aguarde a chamada começar');if(c.nat)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');if(c.so)return toast('A outra pessoa já está transmitindo');askShare(function(){if(C!==c)return;c.nat=true;sh.classList.add('off');c.sxDone=0;clearTimeout(c.sht);c.sht=setTimeout(function(){if(C===c&&c.nat&&!c.so_sent){stopShare(c);toast('Não deu para iniciar a transmissão. Tente de novo')}},20000);nat.start()});return}
+ sh.onclick=function(){var c=C;if(!c)return;if(!nat&&!isApp&&!canShare)return askNoShare();if(nat){if(!c.id)return toast('Aguarde a chamada começar');if(c.nat)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');if(c.so)return toast('A outra pessoa já está transmitindo');askShare(function(){if(C!==c)return;c.nat=true;sh.classList.add('off');c.sxDone=0;clearTimeout(c.sht);c.sht=setTimeout(function(){if(C===c&&c.nat&&!c.so_sent){stopShare(c);toast('Não deu para iniciar a transmissão. Tente de novo')}},20000);if(nat.setHD)nat.setHD(nxPlusOn());nat.start()});return}
   if(isApp)return toast('Este aplicativo está desatualizado. Instale o APK mais novo para transmitir a tela.');
   if(!c.vs)return;if(c.scr)return stopShare(c);if(!c.tick)return toast('Aguarde a chamada conectar');
-  askShare(function(){if(C!==c)return;navigator.mediaDevices.getDisplayMedia({video:true}).then(function(m){var t=m.getVideoTracks()[0];if(C!==c){t.stop();return}
-   c.scr=m;t.onended=function(){stopShare(c)};return c.vs.replaceTrack(t).then(function(){sh.classList.add('off');return c.N.callSet(c.id,c.mine==='ca'?{sa:true}:{sb:true})})
+  askShare(function(){if(C!==c)return;navigator.mediaDevices.getDisplayMedia({video:nxPlusOn()?{width:{max:1920},height:{max:1080},frameRate:{ideal:60,max:60}}:{width:{max:1280},height:{max:720},frameRate:{ideal:30,max:30}}}).then(function(m){var t=m.getVideoTracks()[0];if(C!==c){t.stop();return}
+   c.scr=m;try{t.contentHint='motion'}catch(e){}t.onended=function(){stopShare(c)};return c.vs.replaceTrack(t).then(function(){fluid(c.vs);sh.classList.add('off');return c.N.callSet(c.id,c.mine==='ca'?{sa:true}:{sb:true})})
   }).catch(function(e){if(e&&e.name!=='NotAllowedError'){stopShare(c);toast('Não deu para compartilhar a tela')}})})};document.body.appendChild(ov);
  function show(o,txt,inc){nm.textContent='@'+o;st.textContent=txt;tiles.innerHTML='';tile(o);tile(meU);
   add.style.display=inc?'none':'';yes.style.display=inc?'':'none';mu.style.display=de.style.display=inc?'none':'';sh.style.display=inc?'none':'';view(false);[mu,de,sh].forEach(function(b){b.classList.remove('off')});mb.classList.remove('on');ov.classList.add('on')}
