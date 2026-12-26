@@ -1673,7 +1673,7 @@ function openSettings(){scr('cfg','Configurações',function(b){
   function sn(i,t){return function(){soon(i,t,'Essa configuração chega em breve.')}}
   var G=[
    ['Configurações de conta',[
-    ['Conta','user','',openAccount],['Trocar de conta','user',nxAcctN()+' no aparelho',openAccts],['Conteúdo e social','chat','',openContent],['Dados e privacidade','shield','',openPrivacy],
+    ['Conta','user','',openAccount],['Insígnias','star','',function(){sheet('Insígnias',function(sh){var l=BD.filter(bEarned);l.forEach(function(b){sh.appendChild(row(bIcon(b,28),b.n,b.d,function(){}))});if(!l.length)sh.appendChild(el('p','mu2','Você ainda não tem insígnias.'))})}],['Trocar de conta','user',nxAcctN()+' no aparelho',openAccts],['Conteúdo e social','chat','',openContent],['Dados e privacidade','shield','',openPrivacy],
     ['Central da Família','family','',openFamily],['Dispositivos','device','',openDevices],['Apps conectados','link','',openApps],
     ['Clipes','clip','',openClips],['Escanear o código QR','qr','',openQR]]],
    ['Configurações de cobrança',[
@@ -3616,14 +3616,14 @@ function openUser(u,hint){
    ids.forEach(function(b){var g=el('button','bgb');g.type='button';g.setAttribute('aria-label',b.n);g.appendChild(bIcon(b,16));g.onclick=function(){bDetailU(b,p)};pl.appendChild(g)});bw.appendChild(pl);un.appendChild(bw)}
   mb.appendChild(un);
   var fr=CLOUD.on&&CLOUD.fr[u];
-  var b1=el('button','eb','Enviar mensagem');b1.type='button';b1.onclick=function(){closeUser();gotoDM(u,p.name)};mb.appendChild(b1);
+  var b1=el('button','eb','Enviar mensagem');b1.type='button';b1.onclick=function(){closeUser();gotoDM(u,p.name)};var acts=el('div','nxacts');acts.appendChild(b1);mb.appendChild(acts);
   if(CLOUD.on&&!(d&&d.tag)){
    var b2=el('button','eb',fr?'Vocês são amigos':'Adicionar amigo');b2.type='button';b2.style.marginTop='8px';
    if(fr){b2.disabled=true;b2.style.opacity='.6'}
    else b2.onclick=function(){b2.disabled=true;nxC().then(function(N){return N.sendReq(u,(prof&&prof.name)||meU,p.name)}).then(function(r){
      b2.textContent=r==='sent'||r==='pending'?'Pedido enviado':'Vocês são amigos';
      toast(r==='sent'?'Pedido enviado para @'+u:r==='accepted'?'Vocês agora são amigos!':r==='friends'?'Vocês já são amigos':'Pedido já enviado. Aguarde @'+u+' aceitar')}).catch(function(e){b2.disabled=false;toast(nxErr(e))})};
-   mb.appendChild(b2)}
+   acts.appendChild(b2)}
   if(CLOUD.on){var b3=el('button','sec2','Denunciar perfil');b3.type='button';b3.onclick=function(){openReport({kind:'user',target:u,text:p.name,where:'perfil'})};mb.appendChild(b3)}
   var tabs=el('div','pt'),pm=el('div'),po=el('div');po.style.display='none';
   [['main','Principal'],['act','Atividade'],['wish','Lista de desejos']].forEach(function(t,i){var tb=el('button',i?'':'on',t[1]);tb.type='button';tb.dataset.p=t[0];tabs.appendChild(tb)});
@@ -3636,8 +3636,8 @@ function openUser(u,hint){
     em.appendChild(document.createTextNode(k==='act'?'Quando essa pessoa jogar ou ouvir algo, vai aparecer aqui.':'Os itens que ela salvar na loja aparecem aqui.'));po.appendChild(em)}
   });
   mb.appendChild(tabs);
-  if(p.orbs!=null){var c2=el('div','cd sm'),i2=el('span','ic');i2.appendChild(el('span','orbi'));i2.lastChild.style.width=i2.lastChild.style.height='22px';c2.appendChild(i2);c2.appendChild(el('span',null,p.orbs+' Orbs'));pm.appendChild(c2)}
-  var cb2=el('button','cd sm');cb2.type='button';cb2.style.color='var(--text)';
+  if(0){var c2=el('div','cd sm'),i2=el('span','ic');i2.appendChild(el('span','orbi'));i2.lastChild.style.width=i2.lastChild.style.height='22px';c2.appendChild(i2);c2.appendChild(el('span',null,p.orbs+' Orbs'));pm.appendChild(c2)}
+  var cb2=el('button','cd sm');cb2.type='button';cb2.style.color='var(--text)';cb2.style.display='none';
   var tot=BD.filter(function(b){return (!b.staff||earned.indexOf(b.id)>=0)&&!(b.limited&&bigEnded()&&earned.indexOf(b.id)<0)}).length;
   cb2.appendChild(el('b',null,'Insígnias · '+earned.length+'/'+tot));cb2.lastChild.style.fontSize='16px';
   var bi=el('div','bds');earned.map(bGet).filter(Boolean).slice(0,4).forEach(function(b){bi.appendChild(bIcon(b,20))});cb2.appendChild(bi);
@@ -3867,6 +3867,27 @@ boot();
   var b=document.createElement('button');b.type='button';b.className='nxback';b.textContent='←';b.setAttribute('aria-label','Voltar');
   b.onclick=function(){closeSheet()};sh.insertBefore(b,sh.firstChild);
  }).observe(sh,{childList:true});
+})();
+</script>
+<style>
+.nxacts{display:flex;gap:8px;margin-top:12px}.nxacts>button{flex:1;margin:0!important;border-radius:10px;padding:12px 6px}
+</style>
+<script>
+/* orbs e contador de insígnias saem do perfil; continuam nas configurações */
+(function(){['cbt','ptl'].forEach(function(id){var e=document.getElementById(id);if(!e)return;var c=e.closest('button,.cd')||e;c.style.display='none'})})();
+</script>
+<style>
+.pvw{position:static}
+#nxdown{position:absolute;right:14px;bottom:84px;z-index:6;display:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:20px}
+</style>
+<script>
+/* botão para voltar ao fim da conversa */
+(function(){
+ var m=document.getElementById('msgs');if(!m)return;
+ var b=document.createElement('button');b.id='nxdown';b.type='button';b.textContent='↓';b.setAttribute('aria-label','Ir para a mensagem mais recente');
+ m.parentNode.appendChild(b);
+ m.addEventListener('scroll',function(){b.style.display=m.scrollHeight-m.scrollTop-m.clientHeight>300?'block':'none'},{passive:true});
+ b.onclick=function(){m.scrollTop=m.scrollHeight};
 })();
 </script>
 </body>
