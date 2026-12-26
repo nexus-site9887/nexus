@@ -3776,48 +3776,97 @@ boot();
 })();
 </script>
 <script>
-/* atualização do aplicativo Android (APK) */
+/* seletor de emojis do chat */
 (function(){
- var upd=window.NexoUpdate,app=upd||window.NexoDevice||window.NexoScreen||window.NexoNotify;
- if(!app)return;
- var API='https://api.github.com/repos/nexus-site9887/nexus/releases/latest';
- var APK='https://github.com/nexus-site9887/nexus/releases/latest/download/nexo.apk';
- var box,txt,btn,last=0;
- function go(){if(upd){btn.disabled=true;txt.textContent='Preparando…';upd.install()}else location.href=APK}
- function show(){
-  if(box)return;
-  box=document.createElement('div');
-  box.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483000;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:#232428;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.6);font:14px system-ui,sans-serif';
-  txt=document.createElement('div');txt.style.flex='1';txt.textContent='Nova versão do aplicativo';
-  btn=document.createElement('button');btn.type='button';btn.textContent='Atualizar';
-  btn.style.cssText='border:0;border-radius:10px;padding:10px 16px;background:#5865f2;color:#fff;font-weight:700';
-  btn.onclick=go;
-  var x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Fechar');
-  x.style.cssText='border:0;background:none;color:#b5bac1;font-size:16px;padding:6px';
-  x.onclick=function(){box.remove();box=null};
-  box.appendChild(txt);box.appendChild(btn);box.appendChild(x);document.body.appendChild(box);
+ var btn=document.getElementById('emo'),inp=document.getElementById('cin'),form=document.getElementById('cform');
+ if(!btn||!inp||!form)return;
+ var box=document.createElement('div');box.hidden=true;
+ box.style.cssText='grid-template-columns:repeat(8,1fr);gap:2px;max-height:220px;overflow-y:auto;padding:8px;flex:none';
+ '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 🤐 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 😴 😷 🤒 🤢 🤮 🥵 🥶 🥴 😵 🤯 🥳 😎 🤓 😕 😟 🙁 😮 😲 😳 🥺 😨 😰 😥 😢 😭 😱 😖 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 💩 🤡 👻 👽 🤖 👍 👎 👌 ✌️ 🤞 🤟 🤙 👈 👉 👆 👇 👋 👏 🙌 🤝 🙏 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 🔥 ✨ ⭐ 🎉 🎮 🎧 🎵 🏆 💯'.split(' ').forEach(function(e){
+  var b=document.createElement('button');b.type='button';b.textContent=e;
+  b.style.cssText='border:0;background:none;font-size:26px;padding:6px 0';
+  b.onclick=function(){
+   var a=inp.selectionStart,z=inp.selectionEnd,v=inp.value;if(a==null)a=z=v.length;
+   var n=v.slice(0,a)+e+v.slice(z);if(inp.maxLength>0&&n.length>inp.maxLength)return;
+   inp.value=n;inp.setSelectionRange(a+e.length,a+e.length);inp.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  box.appendChild(b);
+ });
+ function show(v){box.hidden=!v;box.style.display=v?'grid':'none'}
+ show(false);form.parentNode.insertBefore(box,form.nextSibling);
+ btn.onclick=function(){var v=box.hidden;if(v)inp.blur();show(v)};
+ inp.addEventListener('focus',function(){show(false)});
+ form.addEventListener('submit',function(){show(false)});
+})();
+</script>
+<script>
+/* interface: barra inferior, categorias recolhíveis e gestos */
+(function(){
+ var rail=document.getElementById('rail'),chl=document.getElementById('chl'),msgs=document.getElementById('msgs');
+ if(!rail||!chl||!msgs)return;
+ var st=document.createElement('style');
+ st.textContent='#nxbar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}'+
+  '#nxbar button{flex:1;border:0;background:none;color:var(--mu);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}'+
+  '#nxbar button.on{color:var(--text)}#nxbar svg{width:24px;height:24px;fill:currentColor}#dml{padding-bottom:80px}.cat{cursor:pointer}.cat.shut svg{transform:rotate(-90deg)}';
+ document.head.appendChild(st);
+ var bar=document.createElement('div');bar.id='nxbar';
+ function add(label,path,fn){
+  var b=document.createElement('button');b.type='button';
+  b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg><span>'+label+'</span>';
+  b.onclick=fn;bar.appendChild(b);return b;
  }
- window.nxUpd=function(s,p){
-  if(!box)return;
-  s=String(s);var i=s.indexOf('|'),k=i<0?s:s.slice(0,i),m=i<0?'':s.slice(i+1).slice(0,90);
-  btn.disabled=k==='down';btn.textContent='Atualizar';btn.onclick=go;
-  var T={down:'Baixando… '+p+'%',perm:'Ative “Permitir desta fonte”, volte e toque em Atualizar',confirm:'Confirme em “Atualizar” na janela do Android',
-   cancel:'Instalação cancelada. Toque em Atualizar para tentar de novo.',
-   espaco:'Sem espaço no celular para atualizar. Libere espaço e tente de novo.',
-   bloqueado:'O Android bloqueou a instalação. Se aparecer o aviso do Play Protect, escolha instalar mesmo assim.',
-   rede:'Não consegui baixar a atualização'+(m?' ('+m+')':'')+'. Confira a internet e tente de novo.',
-   conflito:'O Android recusou: a assinatura do app instalado é diferente da nova versão. Desinstale o Nexo e instale de novo, só desta vez.'+(m?' ('+m+')':'')};
-  txt.textContent=T[k]||('Não deu para atualizar'+(m?' ('+m+')':'')+'. Tente de novo');
-  if(k==='conflito'){btn.textContent='Baixar APK';btn.onclick=function(){location.href=APK}}
- };
- function check(){
-  if(Date.now()-last<9e5)return;last=Date.now();
-  fetch(API,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
-   var m=j&&/^apk-(\d+)$/.exec(j.tag_name);
-   if(m&&(!upd||+m[1]>upd.version()))show();
-  }).catch(function(){});
+ var home=add('Início','M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',function(){cur=-1;renderHome()});
+ home.className='on';
+ add('Amigos','M15 12a4 4 0 100-8 4 4 0 000 8zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2zm9 4c-2.700 0-8 1.300-8 4v2h16v-2c0-2.700-5.300-4-8-4z',function(){addFriend()});
+ add('Ajustes','M19.4 13a7.500 7.500 0 000-2l2-1.600-2-3.400-2.400 1a7 7 0 00-1.700-1L15 3.500h-4L10.600 6a7 7 0 00-1.700 1l-2.400-1-2 3.400 2 1.600a7.500 7.500 0 000 2l-2 1.600 2 3.400 2.400-1a7 7 0 001.700 1l.400 2.500h4l.400-2.500a7 7 0 001.700-1l2.400 1 2-3.400zM13 15.500a3.500 3.500 0 110-7 3.500 3.500 0 010 7z',function(){openSettings()});
+ add('Você','M12 12a5 5 0 100-10 5 5 0 000 10zm0 2c-3.300 0-10 1.700-10 5v3h20v-3c0-3.300-6.700-5-10-5z',function(){openMe()});
+ rail.parentNode.appendChild(bar);
+
+ var shut={};
+ function fold(){
+  var hide=false;
+  Array.prototype.forEach.call(chl.children,function(n){
+   if(n.classList.contains('cat')){hide=!!shut[n.textContent];n.classList.toggle('shut',hide)}
+   else n.style.display=hide?'none':'';
+  });
  }
- check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
+ chl.addEventListener('click',function(e){var c=e.target.closest('.cat');if(c){shut[c.textContent]=!shut[c.textContent];fold()}});
+ new MutationObserver(fold).observe(chl,{childList:true});
+
+ /* deslizar no chat: direita volta, esquerda abre os membros da comunidade */
+ var x=0,y=0;
+ msgs.addEventListener('touchstart',function(e){x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});
+ msgs.addEventListener('touchend',function(e){
+  var dx=e.changedTouches[0].clientX-x,dy=Math.abs(e.changedTouches[0].clientY-y);
+  if(dy>50||Math.abs(dx)<90)return;
+  if(dx>0)closeChat();else if(cur>=0)openMembers();
+ },{passive:true});
+})();
+</script>
+<script>
+/* configurações: cartões e telas cheias */
+(function(){
+ var st=document.createElement('style');
+ st.textContent=[
+  '#cfg .cfh{font-size:13px;font-weight:700;color:var(--mu);margin:22px 4px 8px}',
+  '#cfg .cfg-g{background:var(--card);border-radius:16px;overflow:hidden}',
+  '#cfg .cfr{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:12px 14px;border:0;border-radius:0;background:none;color:var(--text);text-align:left;font-size:16px}',
+  '#cfg .cfr+.cfr{border-top:1px solid var(--line)}#cfg .cfr:active{background:var(--e2)}#cfg .cfr .cl2{flex:1}',
+  '#cfg .cfr .cv{color:var(--mu);font-size:14px}#cfg .cfr.red,#cfg .cfr.red .ic{color:var(--red)}',
+  'body:has(#cfg.on) #shov{align-items:stretch;justify-content:center}',
+  'body:has(#cfg.on) #sheet{max-height:none;height:100%;border-radius:0;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 40px}',
+  'body:has(#cfg.on) #sheet .grab{display:none}',
+  'body:has(#cfg.on) #sheet .lr{background:var(--card);padding:14px;margin-bottom:8px}',
+  '.nxback{border:0;background:none;color:var(--text);font-size:26px;padding:0 14px 8px 0}'
+ ].join('');
+ document.head.appendChild(st);
+ var sh=document.getElementById('sheet');if(!sh)return;
+ new MutationObserver(function(){
+  var cfg=document.getElementById('cfg');
+  if(!cfg||!cfg.classList.contains('on')||!sh.firstChild||sh.querySelector('.nxback'))return;
+  var b=document.createElement('button');b.type='button';b.className='nxback';b.textContent='←';b.setAttribute('aria-label','Voltar');
+  b.onclick=function(){closeSheet()};sh.insertBefore(b,sh.firstChild);
+ }).observe(sh,{childList:true});
 })();
 </script>
 </body>
