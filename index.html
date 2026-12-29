@@ -1574,8 +1574,9 @@ function openGifts(){sheet('Inventário de presentes',function(sh){var own=prof.
  function dc(){cr.innerHTML='';[50,100,500].forEach(function(v){var b=el('button',amt===v?'on':null,v+' orbs');b.type='button';b.onclick=function(){amt=v;dc()};cr.appendChild(b)})}dc();sh.appendChild(cr);
  var fl=D.filter(function(d){return !d.tag&&(!CLOUD.on||CLOUD.fr[d.u])});if(!fl.length)note(sh,'Adicione amigos para enviar presentes.');
  fl.forEach(function(d){var r=row(avU(avs(d.n,d.s),d.u),d.n,'@'+d.u),b=el('button','mini','Enviar');b.type='button';
-  b.onclick=function(){var rr=ptsRec();if(rr.p<amt)return toast('Faltam '+(amt-rr.p)+' orbs');rr.p-=amt;ptsSave(rr);giveOrbs(d.u,amt);
-   var g=sget('nexo.gl')||[];g.unshift({from:meU,to:d.u,q:amt,t:Date.now()});sset('nexo.gl',g.slice(0,50));toast('Presente enviado para '+d.n);openGifts()};
+  b.onclick=function(){var q=amt,rr=ptsRec();if(rr.p<q)return toast('Faltam '+(q-rr.p)+' orbs');b.disabled=true;b.textContent='Enviando…';
+   Promise.resolve(giveOrbs(d.u,q)).then(function(){var r2=ptsRec();r2.p-=q;ptsSave(r2);
+   var g=sget('nexo.gl')||[];g.unshift({from:meU,to:d.u,q:q,t:Date.now()});sset('nexo.gl',g.slice(0,50));toast('Presente enviado para '+d.n);openGifts()},function(e){b.disabled=false;b.textContent='Enviar';nxOpErr(e)})};
   r.appendChild(b);sh.appendChild(r)});
  var mine=gl.filter(function(g){return g.from===meU||g.to===meU}).slice(0,5);
  if(mine.length){sh.appendChild(el('div','sl','Histórico'));mine.forEach(function(g){sh.appendChild(row(null,g.from===meU?'Enviado para @'+g.to:'Recebido de @'+g.from,g.q+' orbs · '+new Date(g.t).toLocaleDateString('pt-BR')))})}})}
@@ -2009,9 +2010,16 @@ function openGiveBadges(pre){sheet('Conceder insígnias',function(sh){
   u.oninput=draw;me2.onclick=function(){u.value=meU;draw()};
   bAll.onclick=function(){sel=vis().map(function(b){return b.id});draw()};bClr.onclick=function(){sel=[];draw()};
   function act(on){var t=tgt();if(!t)return toast('Usuário não encontrado');if(!sel.length)return toast('Escolha ao menos uma insígnia');
-    var n=grantSet(t.u,sel,on);
-    toast(n?(on?'Concedida'+(n>1?'s':'')+': '+n+(n>1?' insígnias':' insígnia')+' para '+t.n:'Removida'+(n>1?'s':'')+': '+n+(n>1?' insígnias':' insígnia')+' de '+t.n):(on?t.n+' já tem essas insígnias':t.n+' não tinha essas insígnias concedidas'));
-    sel=[];draw()}
+    var nuvem=CLOUD.on&&t.u!==meU;
+    if(nuvem&&!isOwner(meU))return toast('Não enviado: só a conta do dono consegue conceder insígnias a outras pessoas');
+    var n=(CLOUD.on?_grantSet:grantSet)(t.u,sel,on);
+    var fim=function(){toast(n?(on?'Concedida'+(n>1?'s':'')+': '+n+(n>1?' insígnias':' insígnia')+' para '+t.n:'Removida'+(n>1?'s':'')+': '+n+(n>1?' insígnias':' insígnia')+' de '+t.n):(on?t.n+' já tem essas insígnias':t.n+' não tinha essas insígnias concedidas'));
+    sel=[];go.disabled=rm.disabled=false;draw()};
+    if(!CLOUD.on||!isOwner(meU))return fim();
+    /* grava na nuvem mesmo que este aparelho já marque como concedida, e só avisa depois de confirmar */
+    var L=grantsOf(t.u);go.disabled=rm.disabled=true;toast('Enviando para @'+t.u+'…');
+    nxC().then(function(N){return N.setGrants(t.u,L)}).then(function(){if(!n&&on)toast('Insígnias reenviadas para @'+t.u);else fim();sel=[];go.disabled=rm.disabled=false;draw()},
+      function(e){go.disabled=rm.disabled=false;nxOpErr(e)})}
   go.onclick=function(){act(true)};rm.onclick=function(){act(false)};
   draw();
 })}
@@ -2610,7 +2618,7 @@ function openGive(){sheet('Conceder orbs',function(sh){
  var go=el('button','pri','Conceder');go.type='button';
  go.onclick=function(){var uu=Reg.norm(u.value),f=uu===meU?{u:meU,n:prof.name}:findUser(u.value);if(!f)return toast('Usuário não encontrado');
   var q=parseInt(n.value,10);if(!(q>=1&&q<=1000000))return toast('Quantidade inválida (1 a 1.000.000)');
-  giveOrbs(f.u,q);toast('+'+q.toLocaleString('pt-BR')+' orbs para '+f.n);closeSheet()};sh.appendChild(go);
+  Promise.resolve(giveOrbs(f.u,q)).then(function(){toast('+'+q.toLocaleString('pt-BR')+' orbs para '+f.n);closeSheet()},nxOpErr)};sh.appendChild(go);
  sh.appendChild(el('p','mu2','Os orbs chegam à pessoa na próxima vez que ela abrir o app.'))})}
 ptsUI();
 /* ================= NEXO NA NUVEM (Firebase) =================
@@ -3052,7 +3060,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["As insígnias do Nexo Plus ganharam molduras novas e animadas."];
+var NXNOTES=["Insígnias e orbs: o app só confirma o envio depois que ele chega à nuvem."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3349,7 +3357,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='75';
+var NXBUILD='77';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
@@ -4086,9 +4094,13 @@ var NX_SRV='https://nexo.nexoapp-br.workers.dev';
  var comprando=0;
  buyPlus=function(n){if(n>1)return toast('Por enquanto só o plano de 1 mês funciona');if(comprando)return;comprando=1;plusCheck();
   srv('comprar','plus').then(function(){comprando=0;var agora=Date.now();if(!prof.plus){prof.plus=agora;prof.plusEnd=agora+PM;prof.plusAdd=1}else prof.plusEnd+=PM;saveProf();applyProf();toast('Nexo Plus ativado');openPlus()}).catch(function(e){comprando=0;erro(e)})};
- giveOrbs=function(u,q){nxC().then(function(N){return N.sendGift(u,q)}).catch(nxOpErr)};
+ giveOrbs=function(u,q){return nxC().then(function(N){return N.sendGift(u,q)})};
  var feitos={};
- window.nxGift=function(g){if(feitos[g.id])return;feitos[g.id]=1;srv('presente',g.id).then(function(p){toast('Você recebeu '+p.q+' orbs de @'+p.from)}).catch(erro)};
+ var fila=Promise.resolve();
+ window.nxGift=function(g){if(feitos[g.id])return;feitos[g.id]=1;var u=meU,n=0;
+  (function tenta(){fila=fila.then(function(){if(u!==meU){delete feitos[g.id];return}
+   return srv('presente',g.id).then(function(p){toast('Você recebeu '+p.q+' orbs de @'+p.from)}).catch(function(e){
+    if(++n<4)setTimeout(tenta,[5000,20000,60000][n-1]);else{delete feitos[g.id];erro(e)}})})})()};
  var quem=null,t=0;
  setInterval(function(){if(CLOUD.on&&meU&&(meU!==quem||++t>30)){quem=meU;t=0;srv('sync').catch(function(){quem=null})}},3000);
 })();
