@@ -476,6 +476,7 @@ body.rm .fxl{display:none}
 #callov .cdock .cbar .cy{background:#23a55a;width:92px;border-radius:18px}
 .ntbn{display:flex;align-items:center;gap:12px;overflow:hidden;padding:12px 14px 14px}.ntbn .av{width:44px;height:44px;flex:none}.ntbn .ntx{min-width:0;flex:1}
 .ntbn.on::after{content:'';position:absolute;left:0;bottom:0;height:3px;background:#5865f2;animation:ntp 4.5s linear forwards}@keyframes ntp{from{width:0}to{width:100%}}
+body:not([data-t=claro]) .fx-corvos{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 5px rgba(190,200,255,.8))}
 #fxpop{position:fixed;inset:0;z-index:9999;pointer-events:none;transition:opacity .7s}#fxpop .fxl{background-size:cover;background-position:center}
 .srv.bola{padding:0;background:none}.srv.bola .av{width:100%;height:100%;border-radius:50%}
 </style>
@@ -589,6 +590,7 @@ window.NX={
   async setName(name){if(me)await setDoc(doc(db,'usernames',me),{name:name},{merge:true})},
 
   /* perfil público: profiles/{u} (campos leves), avatars/{u} (foto) e banners/{u} (imagem do banner), separados para não passar de 1 MB por documento */
+  async walletsReset(v){const q=await getDocs(collection(db,'wallets'));let n=0;for(const d of q.docs){const x=d.data();if(x.v===2)await updateDoc(d.ref,{p:v});else{const a=x.rec||{};await setDoc(d.ref,{v:2,p:v,w:a.w||'',st:a.st||0,d:a.d||{},plus:false})}n++}return n},
   async getWallet(){if(!me)return null;const s=await getDoc(doc(db,'wallets',me));return s.exists()?s.data():null},
   async saveWallet(rec,ts){if(me)await setDoc(doc(db,'wallets',me),{rec:rec,ts:ts})},
   async setGrants(u,ids){await setDoc(doc(db,'grants',u),{ids:ids})},
@@ -1686,7 +1688,7 @@ function openSettings(){scr('cfg','Configurações',function(b){
     ['Central da Família','family','',openFamily],['Dispositivos','device','',openDevices],['Apps conectados','link','',openApps],
     ['Clipes','clip','',openClips],['Escanear o código QR','qr','',openQR]]],
    ['Configurações de cobrança',[
-    ['Loja','bag','',openShop],['Missões','tgt','',openQuests],['Ranking de orbs','star','',function(){openRank()}],['Gerenciar assinaturas','sub','',openPlus],
+    ['Loja','bag','',openShop],['Resgatar código','gift','',function(){nxRedeem()}],['Missões','tgt','',openQuests],['Ranking de orbs','star','',function(){openRank()}],['Gerenciar assinaturas','sub','',openPlus],
     ['Impulso de servidor','boost','',openBoost],['Inventário de presentes','gift','',openGifts]]],
    ['Config. do aplicativo',[
     ['Voz e vídeo','mic','Detecção de voz',openVoice],['Aparência','palette',function(){return {preto:'Preto',escuro:'Escuro',claro:'Claro'}[theme]||'Preto'},openAppearance],['Acessibilidade','access','',openAccess],
@@ -1698,6 +1700,8 @@ function openSettings(){scr('cfg','Configurações',function(b){
    ['Novidades',[['Novidades','info','',openNews]]]
   ];
   var EQ=[];
+  if(isOwner(meU))EQ.push(['Resetar orbs de todos','bolt','',openOrbReset]);
+  if(isOwner(meU))EQ.push(['Códigos (painel do dono)','gift','',function(){nxPanel()}]);
   if(isAdmin()||hasGrant('orbs'))EQ.push(['Conceder orbs','bolt','',openGive]);
   if(isAdmin())EQ.push(['Conceder insígnias','star','',function(){openGiveBadges()}]);
   if(isAdmin()||hasGrant('mod'))EQ.push(['Moderação','shield','',function(){openMod()}]);
@@ -2741,6 +2745,8 @@ function mEdit(m){ask('Editar mensagem','Mensagem',function(v){v=v.slice(0,2000)
 function mDel(m){confirmSheet('Apagar mensagem?','Essa ação não pode ser desfeita.','Apagar',function(){
  if(cloudAny())return OP(function(N,o){return N.delMsg(o,m.id)},function(N,t){return N.delS(t.s,t.c,m.id)});
  M[key]=M[key].filter(function(x){return x!==m});renderMsgs()},true)}
+function openOrbReset(){sheet('Resetar orbs de todos',function(sh){note(sh,'Muda o saldo de TODAS as contas. Não tem como desfazer. Itens já comprados continuam.');
+ [['Zerar (0 orbs)',0],['Voltar para 50 orbs',50]].forEach(function(o){sh.appendChild(row(ic('x',22),o[0],'',function(){confirmSheet('Tem certeza?','Todas as contas vão ficar com '+o[1]+' orbs.','Resetar',function(){toast('Resetando…');nxC().then(function(N){return N.walletsReset(o[1])}).then(function(n){toast(n+' contas resetadas')}).catch(function(e){toast(e&&e.code==='permission-denied'?'Sem permissão. Publique as regras novas no Firebase.':nxErr(e))})},true)}))})})}
 function mMenu(m){if(Date.now()-LASTMENU<700)return;LASTMENU=Date.now();
  sheet('Mensagem',function(sh){
   var q=el('div','qr');RXL.forEach(function(e){var b=el('button',null,e);b.type='button';b.onclick=function(){closeSheet();mReact(m,e)};q.appendChild(b)});sh.appendChild(q);
@@ -2980,7 +2986,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["Cartão de Orbs de volta no perfil, toque para abrir as Missões.", "Bolinha do seu perfil no lugar da barra de baixo: toque para abrir perfil, Missões, Loja, Plus e Configurações.", "Efeito de perfil agora aparece por cima ao abrir o perfil.", "Bolinha com a foto de quem te mandou mensagem, na barra lateral.", "Status de presença: celular no silencioso não muda mais para Não perturbe."];
+var NXNOTES=["Painel do dono: resetar as orbs de todo mundo.", "Resgatar código e painel de códigos agora ficam em Configurações.", "Corvos agora aparecem nos temas escuros, com um contorno claro.", "Cartão de Orbs de volta no perfil, toque para abrir as Missões.", "Bolinha do seu perfil no lugar da barra de baixo: toque para abrir perfil, Missões, Loja, Plus e Configurações.", "Efeito de perfil agora aparece por cima ao abrir o perfil.", "Bolinha com a foto de quem te mandou mensagem, na barra lateral.", "Status de presença: celular no silencioso não muda mais para Não perturbe."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3277,7 +3283,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='57';
+var NXBUILD='60';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
@@ -3993,12 +3999,7 @@ button:focus-visible{outline:2px solid var(--blurple);outline-offset:2px}
    var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',id=Array.from(crypto.getRandomValues(new Uint8Array(10)),function(v){return A[v%32]}).join('');
    nxC().then(function(N){return N.codeCreate(id,c)}).then(function(){toast('Código criado: '+id);list()}).catch(fail)};
   sh.appendChild(d);list()})}
- function card(t,fn){var b=document.createElement('button');b.type='button';b.className='cd sm';b.style.color='var(--text)';b.textContent=t;b.onclick=fn;return b}
- var p=document.getElementById('pmain'),own=card('Códigos (painel do dono)',openPanel);
- own.style.display='none';p.prepend(card('Resgatar código',openRedeem),own);
- new MutationObserver(function(){own.style.display='none';var u=meU;
-  if(document.getElementById('me').classList.contains('on'))nxC().then(function(N){return N.isOwner()}).then(function(y){if(y&&u===meU)own.style.display=''}).catch(function(){})
- }).observe(document.getElementById('me'),{attributes:true,attributeFilter:['class']});
+ window.nxRedeem=openRedeem;window.nxPanel=openPanel;
 })();
 </script>
 <script>
