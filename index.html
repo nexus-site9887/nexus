@@ -478,6 +478,8 @@ body.rm .fxl{display:none}
 .ntbn.on::after{content:'';position:absolute;left:0;bottom:0;height:3px;background:#5865f2;animation:ntp 4.5s linear forwards}@keyframes ntp{from{width:0}to{width:100%}}
 #c2 #i2{color:var(--mu);background:none}
 #fxpop .fx-corvos{background-size:cover,100% 100%,100% 100%}
+/* efeito: na frente só na abertura; depois fica atrás do conteúdo */
+.me>.fxl,.pv>.fxl{z-index:0}.pv{position:relative;isolation:isolate}.pv>.pvr{position:relative;z-index:1}
 #fxpop{position:fixed;inset:0;z-index:9999;pointer-events:none;transition:opacity .7s}#fxpop .fxl{background-size:cover;background-position:center}
 .srv.bola{padding:0;background:none}.srv.bola .av{width:100%;height:100%;border-radius:50%}
 </style>
@@ -2275,7 +2277,7 @@ function pkLbl(){[['rngl','ring',RINGS],['fxl2','fx',FX],['frl','pfr',PFR],['npl
 /* efeito de perfil por cima da tela ao abrir, como no Discord */
 function fxPop(fx){var o=document.getElementById('fxpop');if(o)o.remove();if(!fx||fx==='none')return;
  var d=el('div');d.id='fxpop';document.body.appendChild(d);fxLayer(d,fx);
- setTimeout(function(){d.style.opacity='0'},3500);setTimeout(function(){d.remove()},4200)}
+ setTimeout(function(){d.style.opacity='0'},4100);setTimeout(function(){d.remove()},4800)}
 function fxLayer(host,fx){
   var big=host.classList.contains('bn')?host.parentNode:host;
   [host,big].forEach(function(h){var o=h.querySelector(':scope>.fxl');if(o)o.remove()});if(!fx||fx==='none')return;
@@ -2994,7 +2996,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["Corvos com névoa atrás, visíveis em qualquer cor de perfil.", "Novos temas do app: Escuro, sincronizar com o aparelho e 7 degradês do Nexo Plus.", "Tema de perfil pinta o perfil inteiro, em qualquer tema do app.", "Orb do perfil no estilo neutro.", "Painel do dono: resetar as orbs de todo mundo.", "Resgatar código e painel de códigos agora ficam em Configurações.", "Corvos agora aparecem nos temas escuros, com um contorno claro.", "Cartão de Orbs de volta no perfil, toque para abrir as Missões.", "Bolinha do seu perfil no lugar da barra de baixo: toque para abrir perfil, Missões, Loja, Plus e Configurações.", "Efeito de perfil agora aparece por cima ao abrir o perfil.", "Bolinha com a foto de quem te mandou mensagem, na barra lateral.", "Status de presença: celular no silencioso não muda mais para Não perturbe."];
+var NXNOTES=["Efeito de perfil passa na frente só na abertura e depois fica atrás."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3291,7 +3293,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='63';
+var NXBUILD='64';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
