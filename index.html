@@ -2998,7 +2998,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["O saldo de orbs agora é o mesmo do servidor ao entrar na conta."];
+var NXNOTES=["Corrigida a compra de 1 mês do Nexo Plus, que não ativava."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3295,7 +3295,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='69';
+var NXBUILD='70';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
@@ -4029,7 +4029,9 @@ var NX_SRV='https://nexo.nexoapp-br.workers.dev';
  ptsSave=function(r){var antes=ptsRec().d||{};_ptsSave(r);Object.keys(r.d||{}).forEach(function(k){if(!antes[k])srv('missao',k).catch(erro)})};
  claimWeek=function(){srv('semana').then(function(){toast('Recompensa da semana recebida');openQuests()}).catch(erro)};
  buyItem=function(id){if((prof.own||[]).indexOf(id)>=0)return;srv('comprar',id).then(function(){prof.own=(prof.own||[]).concat(id);saveProf();toast('Item comprado');openShop()}).catch(erro)};
- buyPlus=function(){srv('comprar','plus').then(function(){if(!prof.plus){prof.plus=Date.now();prof.plusAdd=1;saveProf();applyProf()}else plusAdvance(1);toast('Nexo Plus ativado');openShop()}).catch(erro)};
+ var comprando=0;
+ buyPlus=function(n){if(n>1)return toast('Por enquanto só o plano de 1 mês funciona');if(comprando)return;comprando=1;plusCheck();
+  srv('comprar','plus').then(function(){comprando=0;var agora=Date.now();if(!prof.plus){prof.plus=agora;prof.plusEnd=agora+PM;prof.plusAdd=1}else prof.plusEnd+=PM;saveProf();applyProf();toast('Nexo Plus ativado');openPlus()}).catch(function(e){comprando=0;erro(e)})};
  giveOrbs=function(u,q){nxC().then(function(N){return N.sendGift(u,q)}).catch(nxOpErr)};
  var feitos={};
  window.nxGift=function(g){if(feitos[g.id])return;feitos[g.id]=1;srv('presente',g.id).then(function(p){toast('Você recebeu '+p.q+' orbs de @'+p.from)}).catch(erro)};
