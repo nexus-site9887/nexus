@@ -2009,9 +2009,13 @@ function openGiveBadges(pre){sheet('Conceder insígnias',function(sh){
   }
   u.oninput=draw;me2.onclick=function(){u.value=meU;draw()};
   bAll.onclick=function(){sel=vis().map(function(b){return b.id});draw()};bClr.onclick=function(){sel=[];draw()};
-  function act(on){var t=tgt();if(!t)return toast('Usuário não encontrado');if(!sel.length)return toast('Escolha ao menos uma insígnia');
+  function act(on,existe){var t=tgt();if(!t)return toast('Usuário não encontrado');if(!sel.length)return toast('Escolha ao menos uma insígnia');
     var nuvem=CLOUD.on&&t.u!==meU;
     if(nuvem&&!isOwner(meU))return toast('Não enviado: só a conta do dono consegue conceder insígnias a outras pessoas');
+    /* antes de conceder, confere se o @ é de uma conta que existe */
+    if(nuvem&&on&&!existe){go.disabled=true;return nxC().then(function(N){return N.lookup(t.u)}).then(function(r){go.disabled=false;
+      if(r)act(on,true);else toast('Não existe conta @'+t.u+'. Confira o @ no perfil da pessoa: ele pode ser diferente do nome')},
+      function(e){go.disabled=false;nxOpErr(e)})}
     var n=(CLOUD.on?_grantSet:grantSet)(t.u,sel,on);
     var fim=function(){toast(n?(on?'Concedida'+(n>1?'s':'')+': '+n+(n>1?' insígnias':' insígnia')+' para '+t.n:'Removida'+(n>1?'s':'')+': '+n+(n>1?' insígnias':' insígnia')+' de '+t.n):(on?t.n+' já tem essas insígnias':t.n+' não tinha essas insígnias concedidas'));
     sel=[];go.disabled=rm.disabled=false;draw()};
@@ -3060,7 +3064,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["Insígnias e orbs: o app só confirma o envio depois que ele chega à nuvem."];
+var NXNOTES=["Conceder insígnias: o app avisa quando o @ digitado não existe."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3357,7 +3361,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='77';
+var NXBUILD='78';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
