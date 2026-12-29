@@ -2998,7 +2998,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["Ícones novos no menu do perfil, visíveis no tema claro.", "Corrigido o erro ao assinar o Nexo Plus e comprar na Loja."];
+var NXNOTES=["O saldo de orbs agora é o mesmo do servidor ao entrar na conta."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3295,7 +3295,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='68';
+var NXBUILD='69';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
@@ -3519,6 +3519,8 @@ function nxPull(u){
     prof=normProf(o,prof.name);_sp();nxSetTS('p:'+u,+cp.ts);ch=true}}
   if(we)nxSyncFail('wal',we);
   else{CLOUD.sync.wal='ok';CLOUD.wpull=1;var w=r[3].v;
+   /* carteira do servidor (v2): é o saldo que vale */
+   if(w&&w.v===2&&typeof w.p==='number'&&isFinite(w.p)){var sv={p:w.p,w:w.w||'',st:w.st||0,d:w.d||{}},al=ptsAll();al[u]=sv;sset('nexo.pts',al);CLOUD.wj=JSON.stringify(sv);ch=true}
    if(w&&w.rec&&typeof w.rec.p==='number'&&isFinite(w.rec.p)&&w.rec.p>=0&&((+w.ts||0)>nxTS('w:'+u)||!nxTS('w:'+u))){
     var a=ptsAll();a[u]=w.rec;sset('nexo.pts',a);nxSetTS('w:'+u,+w.ts);CLOUD.wj=JSON.stringify(w.rec);ch=true}}
   if(ch){applyProf();renderBadges()}
