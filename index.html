@@ -2370,6 +2370,8 @@ $('pex').appendChild(ic('x'));$('pex').onclick=tryCloseEd;$('cbio').onclick=edit
 $('psv').onclick=function(){
   var r=cleanName($('pn').value);if(!r.ok)return toast(r.err);
   pe.name=r.v;pe.pron=cleanText($('pp').value,40);pe.bio=cleanText($('pb').value,300,1);
+  /* o que muda fora do editor (insígnias, Plus) não pode voltar para a cópia antiga */
+  ['show','plus','plusEnd','plusAdd','msgs','nox','vis','own'].forEach(function(k){pe[k]=prof[k]});
   prof=normProf(pe,r.v);var ok=saveProf();
   var a=sget(AUTHK)||{};if(hasOwn(a,meU)){a[meU].name=prof.name;sset(AUTHK,a)}
   applyProf();closeEd();toast(ok?'Perfil atualizado':'Perfil atualizado só nesta sessão: armazenamento cheio');
@@ -2998,7 +3000,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["Corrigida a compra de 1 mês do Nexo Plus, que não ativava."];
+var NXNOTES=["Corrigido: salvar o perfil não desfaz mais a troca de insígnias."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3295,7 +3297,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='70';
+var NXBUILD='71';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
