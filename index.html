@@ -515,7 +515,7 @@ const NXE=e=>{if(window.NXERR)window.NXERR(e)};
 let me=null,cbAuth=null,busyReg=false;
 
 window.NX={
-  async token(){return au.currentUser.getIdToken()},
+  async token(){if(!auth.currentUser)throw new Error('Entre na conta de novo.');return auth.currentUser.getIdToken()},
   async codeCreate(c,v){await setDoc(doc(db,'codes',c),{...v,at:serverTimestamp()})},
   async codeGet(c){const s=await getDoc(doc(db,'codes',c));return s.exists()?s.data():null},
   async codeUse(c){await setDoc(doc(db,'codes',c,'uses',me),{at:serverTimestamp()})},
@@ -2998,7 +2998,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=["Efeito de perfil passa na frente só na abertura e depois fica atrás.", "O Nexo Plus agora usa a insígnia como ícone."];
+var NXNOTES=["Corrigido o erro ao assinar o Nexo Plus e comprar na Loja.", "O Nexo Plus agora usa a insígnia como ícone.", "Efeito de perfil passa na frente só na abertura e depois fica atrás."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3295,7 +3295,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='66';
+var NXBUILD='67';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
