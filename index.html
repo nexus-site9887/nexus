@@ -476,6 +476,8 @@ body.rm .fxl{display:none}
 #callov .cdock .cbar .cy{background:#23a55a;width:92px;border-radius:18px}
 .ntbn{display:flex;align-items:center;gap:12px;overflow:hidden;padding:12px 14px 14px}.ntbn .av{width:44px;height:44px;flex:none}.ntbn .ntx{min-width:0;flex:1}
 .ntbn.on::after{content:'';position:absolute;left:0;bottom:0;height:3px;background:#5865f2;animation:ntp 4.5s linear forwards}@keyframes ntp{from{width:0}to{width:100%}}
+#fxpop{position:fixed;inset:0;z-index:9999;pointer-events:none;transition:opacity .7s}#fxpop .fxl{background-size:cover;background-position:center}
+.srv.bola{padding:0;background:none}.srv.bola .av{width:100%;height:100%;border-radius:50%}
 </style>
 <script>window.NXP=new Promise(function(r){window.__nxr=r});</script>
 <script type="module">
@@ -859,8 +861,8 @@ $('cform').addEventListener('submit',function(e){
   var k=key;M[k].push({id:'l'+Date.now(),w:me,t:t,h:now(),me:1,rp:RPL});rpSet(null);touch(k);bump();$('cin').value='';renderMsgs();
 });
 
-function openMe(){$('me').classList.add('on')}
-function closeMe(){$('me').classList.remove('on')}
+function openMe(){$('me').classList.add('on');if(prof)fxPop(prof.fx)}
+function closeMe(){var fp=document.getElementById('fxpop');if(fp)fp.remove();$('me').classList.remove('on')}
 $('pt').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   document.querySelectorAll('#pt button').forEach(function(x){x.classList.toggle('on',x===b)});
@@ -903,7 +905,8 @@ function touch(k){D.forEach(function(d){if('dm:'+d.u===k){d.tm='agora';d.at=Date
 function renderRail(){
   var r=$('rail'),st=r.scrollTop;r.innerHTML='';var tot=0;for(var x in UNR)tot+=UNR[x];
   var db=el('button','srv dm'+(cur<0?' on':''));db.setAttribute('aria-label','Mensagens');db.appendChild(ic('chat'));if(tot)db.appendChild(el('span','sb',tot));
-  db.onclick=function(){cur=-1;renderHome()};r.appendChild(db);r.appendChild(el('div','sep'));
+  db.onclick=function(){cur=-1;renderHome()};r.appendChild(db);
+  D.forEach(function(d){var q=UNR[d.u];if(!q)return;var w=el('button','srv bola');w.type='button';w.setAttribute('aria-label','Mensagens de '+d.n);w.appendChild(avU(av(d.n),d.u));w.appendChild(el('span','sb',q));w.onclick=function(){gotoDM(d.u,d.n)};r.appendChild(w)});r.appendChild(el('div','sep'));
   S.forEach(function(s,k){
     var b=el('button','srv'+(k===cur?' on':(s.b?' un':'')),s.i);b.style.background=SBG[k%5];b.setAttribute('aria-label',s.n);
     if(s.b)b.appendChild(el('span','sb',s.b));if(s.ic)b.appendChild(el('span','si',s.ic));
@@ -928,7 +931,7 @@ function renderHome(){
     v[1].forEach(function(n){var u=el('div','vu');u.appendChild(av(n,true));u.appendChild(el('span',null,n));l.appendChild(u)});
   });
 }
-function renderDMs(){
+function renderDMs(){renderRail();
   var l=$('dml');l.innerHTML='';
   D.slice().sort(function(a,b){return (b.pin?1:0)-(a.pin?1:0)||(b.at||0)-(a.at||0)}).forEach(function(d,ix){
     var k='dm:'+d.u,u=UNR[d.u]||0,b=el('button','dlr'+(ix===0?' pin':'')+(u?' un':'')),t=el('div','t'),r=el('div','r'),nm=el('b',null,d.n),sm=el('small');
@@ -2257,6 +2260,10 @@ function pickSheet(title,key,list){sheet(title,function(sh){list.forEach(functio
   var lk=key==='ring'&&!owns('ring',x[0]),r=row(null,x[1]+(lk?' 🔒':''),null,function(){if(lk)return toast('Compre na Loja ou assine o Nexo Plus');pe[key]=x[0];closeSheet();buildEd()});
   if(pe[key]===x[0])r.style.outline='2px solid var(--blurple)';sh.appendChild(r)})})}
 function pkLbl(){[['rngl','ring',RINGS],['fxl2','fx',FX],['frl','pfr',PFR],['npl2','npl',NPL]].forEach(function(x){var f=x[2].filter(function(q){return q[0]===pe[x[1]]})[0];$(x[0]).textContent=f?f[1]:'Nenhum'})}
+/* efeito de perfil por cima da tela ao abrir, como no Discord */
+function fxPop(fx){var o=document.getElementById('fxpop');if(o)o.remove();if(!fx||fx==='none')return;
+ var d=el('div');d.id='fxpop';document.body.appendChild(d);fxLayer(d,fx);
+ setTimeout(function(){d.style.opacity='0'},3500);setTimeout(function(){d.remove()},4200)}
 function fxLayer(host,fx){
   var big=host.classList.contains('bn')?host.parentNode:host;
   [host,big].forEach(function(h){var o=h.querySelector(':scope>.fxl');if(o)o.remove()});if(!fx||fx==='none')return;
@@ -2936,7 +2943,7 @@ function devSilent(){try{return !!(window.NexoDevice&&window.NexoDevice.silent()
 /* meu estado real: inv (invisível) · dnd (escolhi não perturbe, silêncio do app ou celular no silencioso) · idle (fora do app ou ausente) · on */
 function myPres(){
  if(prof&&prof.st==='inv')return 'inv';
- if((typeof PF!=='undefined'&&PF&&PF.dnd)||(prof&&prof.st==='dnd')||devSilent())return 'dnd';
+ if((typeof PF!=='undefined'&&PF&&PF.dnd)||(prof&&prof.st==='dnd'))return 'dnd';
  if(document.hidden||(prof&&prof.st==='idle'))return 'idle';
  return 'on'}
 function presState(u){
@@ -2973,49 +2980,7 @@ var _rh4=renderHome;renderHome=function(){_rh4();var s=S[cur];if(cur<0||!s||!s.s
 
 
 /* ===== BUILD 21: ATUALIZAÇÃO AUTOMÁTICA (aviso de nova versão + novidades ao entrar) ===== */
-var NXNOTES=[
-'Nexo Plus: mensagens de até 4.000 caracteres e transmissão em 1080p a 60 quadros.',
-'Sem o Plus, a transmissão vai até 720p a 30 quadros.',
-
-'Envio de fotos nas conversas. Toque em + no chat.',
-'Transmissão de tela mais fluida (no celular, atualize também o aplicativo).',
- 'Botão Atualizar do aplicativo agora diz o motivo quando não instala (assinatura diferente, sem espaço, sem internet, cancelado) e oferece baixar o APK.',
- 'Chamadas mais estáveis: ligar um para o outro ao mesmo tempo agora conecta, ligar de novo depois de uma queda funciona, o microfone tenta de novo sozinho, a conexão ganhou um retransmissor para redes que bloqueiam, e a transmissão de tela avisa o que deu errado em vez de travar.',
- 'Tela de chamada nova, parecida com a do Discord: cabeçalho com minimizar e bate-papo, cartão grande preto com o avatar, cartão para adicionar pessoas e barra de controles flutuante. O aviso de mensagem agora mostra a foto e uma barrinha de tempo.',
- 'Avisos do app como no Discord: mensagens e pedidos entram na caixa de entrada, mensagens seguidas da mesma pessoa se juntam, faixa no topo com o app aberto, e opções de prévia e faixa nas configurações.',
- 'Notificações no estilo do Discord: abas Para você, Não lidas, Menções e Mensagens, separadas por Hoje e Ontem, com marcar tudo como lido, dispensar e limpar.',
- 'Novo: ao criar a conta você escolhe dia, mês e ano de nascimento (mínimo 13 anos), como no Discord. A data fica em Conta, junto com a data de criação.',
- 'Chamada com cartões coloridos e foco no vídeo; servidores com banner, atalhos e categorias recolhíveis.',
- 'Novo ícone de orbs.',
- 'Corrigido: a bolinha de quem está online voltou a ser verde (estava azul).',
- 'Novo: botão Atualizar no aplicativo Android, que baixa e instala a versão nova.',
- "Corrigido: o código de dono agora vale de verdade (a conta é registrada como dono no Firebase). Também dá para ativar em Configurações → Conta → Código de dono.",
- "Novo: trocar a senha da conta em Configurações → Conta → Trocar senha (se tiver autenticador, pede o código antes).",
- 'Corrigido: os avisos agora aparecem também durante a chamada (antes ficavam escondidos atrás da tela de chamada).',
- 'Corrigido: ao ligar, o aviso falso de “Chamada encerrada” não aparece mais; agora ele diz o motivo real.',
- 'Corrigido: o botão de transmitir tela aparece em todas as chamadas e explica quando o aparelho não permite.',
- 'Novo: bolinha de presença ao vivo — verde online, preto offline, lua ausente (fora do app) e vermelho não perturbe (ou celular no silencioso).',
- 'Novo: notificações do sistema (chamadas, mensagens e pedidos de amizade), confirmação antes de transmitir a tela e aviso do motivo quando a chamada é encerrada.',
- 'Chamada com visual novo estilo Discord: ícones profissionais, botão de transmitir tela (aplicativo e PC) e botão vermelho de desligar maior.',
- 'Transmitir a tela: o botão (🖥️) aparece no aplicativo Android e no site pelo PC. No site pelo celular só dá para assistir a tela de quem transmite.',
- 'Corrigido: o aviso “Atualização disponível” continuava aparecendo depois de tocar em Atualizar.',
- 'Novo: transmitir a tela do celular durante a chamada (pelo aplicativo Android).',
- 'Corrigido: chamada presa em “Conectando…” que fazia as próximas ligações caírem na hora.',
- 'Chamada com visual novo: avatares com anel de quem está falando, toque, ensurdecer e minimizar para continuar no chat.',
- 'Novo: compartilhar a tela durante a chamada (transmitir pelo PC, assistir no PC e no celular).',
- 'Novo: chamada de áudio 1 a 1 nas conversas privadas (toque no 📞).',
- 'Novo: menu de comandos ao digitar / e botão para voltar às mensagens recentes.',
- 'Novo: formatação no chat (**negrito**, *itálico*, __sublinhado__, ~~riscado~~, ||spoiler||, `código`, > citação) e comandos /shrug, /tableflip, /unflip, /me, /spoiler, /flip e /roll.',
- 'Corrigido: o tema do app (Preto, Escuro ou Claro) agora é de cada conta. Ao trocar de conta, cada uma mantém o tema que você escolheu.',
- 'Trocar de conta e ranking de orbs agora ficam em Configurações (saíram da tela de perfil).',
- 'Novidades: enquetes e mensagens de voz no chat (botão +), encaminhar mensagens, denunciar mensagem ou perfil e ranking de orbs entre amigos e geral.',
- 'Corrigido: o saldo de orbs no perfil mostrava 50 e o selo GRÁTIS mesmo depois de resgatar; agora atualiza ao entrar e ao trocar de conta.',
- 'Autenticador opcional: ative em Configurações → Conta e, depois disso, o app pede o código toda vez que você entrar.',
- 'Várias contas no mesmo aparelho: guarde até 6 e troque entre elas pelo menu, sem digitar a senha.',
- 'Aviso automático de atualização: quando sair uma versão nova, o app avisa sozinho e atualiza com um toque.',
- 'Menções com @, cargos com cores e lista de quem está online.',
- 'Comunidades na nuvem com convites, moderação, expulsar e banir.',
- 'Mensagens completas: responder, editar, apagar, reagir, fixar e buscar no chat.'];
+var NXNOTES=["Cartão de Orbs de volta no perfil, toque para abrir as Missões.", "Bolinha do seu perfil no lugar da barra de baixo: toque para abrir perfil, Missões, Loja, Plus e Configurações.", "Efeito de perfil agora aparece por cima ao abrir o perfil.", "Bolinha com a foto de quem te mandou mensagem, na barra lateral.", "Status de presença: celular no silencioso não muda mais para Não perturbe."];
 NEWS.unshift(['26',NXNOTES.join(' ')]);
 var UPD={shown:0};
 function nxApplyUpdate(){toast('Atualizando…');var p=[],base=location.href.split('#')[0].split('?')[0];
@@ -3312,7 +3277,7 @@ function openRank(tab){if(!CLOUD.on)return toast('Entre online para ver o rankin
     var ft=avU(av(n),x.u);ft.onclick=null;var r=row(ft,md+' '+n,'@'+x.u,x.u===meU?null:function(){closeSheet();openUser(x.u,n)});
     if(x.u===meU)r.classList.add('rkm');r.appendChild(el('span','rkp','\uE000 '+x.p));box.appendChild(r)})
   }).catch(function(e){box.innerHTML='';box.appendChild(el('p','mu2',(e&&e.code)==='permission-denied'?'Falta a regra "ranking" no Firestore.':nxErr(e)))})})}
-var NXBUILD='53';
+var NXBUILD='57';
 
 
 /* ---------- avisos do app (como no Discord): caixa de entrada + faixa no app + aviso do sistema ---------- */
@@ -3596,7 +3561,7 @@ function bDetailU(b,p){sheet('',function(sh){
  if(b.plus&&p.plus){d.appendChild(el('p','mu2','Assinante desde '+plusFmt(p.plus)))}
  if(b.staff)d.appendChild(el('p','mu2','Insígnia da equipe'));
  sh.appendChild(d);var f=el('button','pri','Entendi');f.type='button';f.onclick=closeSheet;sh.appendChild(f)})}
-function closeUser(){var o=$('up');if(o)o.classList.remove('on')}
+function closeUser(){var o=$('up');if(o){o.classList.remove('on');o.dataset.fxu=''}var fp=document.getElementById('fxpop');if(fp)fp.remove()}
 function openUser(u,hint){
  if(!u)return;
  if(u===meU){closeSheet();openMe();return}
@@ -3667,7 +3632,7 @@ function openUser(u,hint){
    var sv=el('button','pri','Salvar');sv.type='button';sv.onclick=function(){var a=sget('nexo.pnote')||{};a[u]=cleanText(ta.value,500,1);sset('nexo.pnote',a);closeSheet();toast('Nota salva');draw()};sh.appendChild(sv)})};
   pm.appendChild(nt);
   mb.appendChild(pm);mb.appendChild(po);
-  o.appendChild(mb);fxLayer(bn,p.fx)}
+  o.appendChild(mb);fxLayer(bn,p.fx);if(o.dataset.fxu!==u+p.fx){o.dataset.fxu=u+p.fx;fxPop(p.fx)}}
  draw();
  nxProf(u,true).then(function(p){if(p){st.p=p;if(o.classList.contains('on'))draw()}});
  nxBanner(u).then(function(v){if(v){st.bi=v;if(o.classList.contains('on'))draw()}});
@@ -3880,7 +3845,7 @@ boot();
 </style>
 <script>
 /* orbs e contador de insígnias saem do perfil; continuam nas configurações */
-(function(){['cbt','ptl'].forEach(function(id){var e=document.getElementById(id);if(!e)return;var c=e.closest('button,.cd')||e;c.style.display='none'})})();
+(function(){['cbt'].forEach(function(id){var e=document.getElementById(id);if(!e)return;var c=e.closest('button,.cd')||e;c.style.display='none'})})();
 </script>
 <style>
 .pvw{position:static}
@@ -3955,7 +3920,8 @@ button:focus-visible{outline:2px solid var(--blurple);outline-offset:2px}
 #nxbar .nxn{position:relative}
 .me .cd{border-radius:12px}
 @media (max-width:899px){
- #v-home~.ub{display:none}
+ #nxbar{display:none!important}
+ #b-a+button{bottom:calc(92px + env(safe-area-inset-bottom,0px))!important}
  .rail,.chl,#dml{padding-bottom:90px}
 }
 @media (min-width:900px){#nxbar{display:none!important}#b-a+button{position:static;width:40px;height:40px;border-radius:50%;box-shadow:none}}
